@@ -1,7 +1,887 @@
-﻿@page "/"
+@page "/"
+@rendermode InteractiveServer
+@implements IDisposable
 
-<PageTitle>Home</PageTitle>
+<PageTitle>PetKo‘Yan!</PageTitle>
 
-<h1>Hello, world!</h1>
+@if (screen == "cover")
+{
+    <main class="cover swirl-bg">
+        <div class="cloud cloud-tl"></div>
+        <div class="cloud cloud-tr"></div>
+        <div class="cloud cloud-bl"></div>
+        <div class="cloud cloud-br"></div>
+        <div class="cover-content">
+            <span class="eyebrow">A tiny journal for very big love</span>
+            @RenderLogo()
+            <p>Health notes, happy places, and everything your best friend needs.</p>
+            <button class="button sticker-button" type="button" @onclick="StartLoading">
+                <span>Open Journal</span>
+                <span class="book-mark" aria-hidden="true">▤</span>
+            </button>
+        </div>
+        <span class="floating-sticker sticker-one">
+            @RenderIcon("paw", 28)
+        </span>
+        <span class="floating-sticker sticker-two">Best friend</span>
+        <span class="cover-note">Made for pet parents</span>
+    </main>
+}
+else if (screen == "loading")
+{
+    <main class="loading-page peach-swirl">
+        <div class="loading-cloud">
+            <span class="mini-paw paw-a">
+                @RenderIcon("paw", 24)
+            </span>
+            <span class="mini-paw paw-b">
+                @RenderIcon("paw", 18)
+            </span>
+            <img src="/assets/petko-dog.gif" alt="A playful orange dog wagging its tail" />
+            @RenderLogo(true)
+            <p>Loading your pet journal...</p>
+            <div class="progress-track" aria-label="@($"Loading {progress}%")">
+                <div class="progress-fill" style="@($"width: {progress}%;")"></div>
+            </div>
+            <span class="progress-label">@($"{progress}%")</span>
+        </div>
+    </main>
+}
+else if (screen == "auth")
+{
+    <main class="auth-page swirl-bg">
+        <div class="auth-shell">
+            <section class="auth-intro">
+                @RenderLogo()
+                <h2>One journal for every kind of pet.</h2>
+                <div class="auth-dog-sticker">
+                    <img src="/assets/default-pet.svg" alt="PetKoYan pet mascot" />
+                </div>
+                <span class="tape tape-teal">Welcome, pet parent!</span>
+            </section>
+            <section class="auth-card">
+                <div class="auth-tabs" role="tablist" aria-label="Authentication">
+                    <button class="button @(authTab == "login" ? "active" : "")"
+                            type="button"
+                            @onclick='() => authTab = "login"'>
+                        Log In
+                    </button>
+                    <button class="button @(authTab == "signup" ? "active" : "")"
+                            type="button"
+                            @onclick='() => authTab = "signup"'>
+                        Sign Up
+                    </button>
+                </div>
+                <div class="auth-heading">
+                    <span class="paw-seal">
+                        @RenderIcon("paw")
+                    </span>
+                    <div>
+                        <span class="kicker">
+                            @(authTab == "login" ? "Account access" : "New account")
+                        </span>
+                        <h3>@(authTab == "login" ? "Log in" : "Create account")</h3>
+                    </div>
+                </div>
+                <form @onsubmit="HandleAuthSubmit" @onsubmit:preventDefault>
+                    @if (authTab == "signup")
+                    {
+                        <label class="field">
+                            <span>Owner name</span>
+                            <span class="input-wrap">
+                                @RenderIcon("user")
+                                <input @bind="owner" @bind:event="oninput" placeholder="Your name" />
+                            </span>
+                        </label>
+                    }
+                    <label class="field">
+                        <span>Username</span>
+                        <span class="input-wrap">
+                            @RenderIcon("user")
+                            <input @bind="authUsername"
+                                   @bind:event="oninput"
+                                   placeholder="Choose a username"
+                                   required />
+                        </span>
+                    </label>
+                    <label class="field">
+                        <span>Email address</span>
+                        <span class="input-wrap">
+                            @RenderIcon("mail")
+                            <input type="email"
+                                   @bind="email"
+                                   @bind:event="oninput"
+                                   placeholder="you@example.com" />
+                        </span>
+                    </label>
+                    <label class="field">
+                        <span>Password</span>
+                        <span class="input-wrap">
+                            @RenderIcon("lock")
+                            <input type="password"
+                                   @bind="password"
+                                   @bind:event="oninput"
+                                   placeholder="At least 8 characters" />
+                        </span>
+                    </label>
+                    <div class="auth-options">
+                        <label>
+                            <input type="checkbox" checked /> Remember me
+                        </label>
+                        <button type="button" class="text-button">
+                            Forgot password?
+                        </button>
+                    </div>
+                    <button type="submit" class="button primary-cta">
+                        @(authTab == "login"
+                            ? $"Log In as @{(string.IsNullOrWhiteSpace(authUsername) ? "username" : authUsername)}"
+                            : $"Create @{(string.IsNullOrWhiteSpace(authUsername) ? "username" : authUsername)}")
+                        @RenderIcon("paw")
+                    </button>
+                </form>
+                <div class="divider">
+                    <span>or continue with</span>
+                </div>
+                <div class="social-row">
+                    <button type="button" class="button social">
+                        <strong>G</strong> Google
+                    </button>
+                    <button type="button" class="button social">
+                        <strong>f</strong> Facebook
+                    </button>
+                </div>
+            </section>
+        </div>
+    </main>
+}
+else
+{
+    <main class="app-shell">
+        <aside class="sidebar">
+            @RenderLogo(true)
+            <nav>
+                <span class="nav-label">MY JOURNAL</span>
+                @foreach (var item in navItems)
+                {
+                    <button type="button"
+                            class="button @(view == item.Id ? "active" : "")"
+                            @onclick="() => view = item.Id">
+                        @RenderIcon(item.Icon)
+                        <span>@item.Label</span>
+                    </button>
+                }
+            </nav>
+            <div class="sidebar-card">
+                <span class="mini-paw">
+                    @RenderIcon("paw")
+                </span>
+                <strong>All caught up!</strong>
+                <p>@($"{petName}’s records are up to date.")</p>
+            </div>
+            <button type="button" class="button logout" @onclick="HandleLogout">
+                Log out
+            </button>
+        </aside>
+        <section class="main-panel">
+            <header class="topbar">
+                <div class="global-search">
+                    @RenderIcon("search")
+                    <input aria-label="Search journal"
+                           @bind="searchQuery"
+                           @bind:event="oninput"
+                           placeholder="Search Mochi’s journal..." />
+                    <button type="button" class="button" @onclick='() => searchQuery = ""'>
+                        @RenderIcon("close", 17)
+                    </button>
+                </div>
+                <div class="profile-badge">
+                    <img src="@ownerPhoto" alt="@($"{owner}'s profile")" />
+                    <div>
+                        <span>Pet parent</span>
+                        <strong>@($"@{username}")</strong>
+                    </div>
+                    <span class="online-dot"></span>
+                </div>
+            </header>
+            <div class="content-area">
+                @if (view == "dashboard")
+                {
+                    <div class="overview-page">
+                        <div class="feature-heading">
+                            <h1>Dashboard</h1>
+                        </div>
+                        <div class="overview-grid">
+                            <button type="button" class="overview-passport" @onclick='() => view = "passport"'>
+                                <span class="paw-clip">
+                                    @RenderIcon("paw", 30)
+                                </span>
+                                <img src="@petPhoto" alt="@($"{petName}'s profile")" />
+                                <div>
+                                    <span class="kicker">Pet Passport</span>
+                                    <h2>@petName</h2>
+                                    <dl>
+                                        <div>
+                                            <dt>Breed</dt>
+                                            <dd>Shiba mix</dd>
+                                        </div>
+                                        <div>
+                                            <dt>Weight</dt>
+                                            <dd>9.4 kg</dd>
+                                        </div>
+                                        <div>
+                                            <dt>Allergies</dt>
+                                            <dd>Chicken</dd>
+                                        </div>
+                                    </dl>
+                                    <span class="open-link">Open Pet Passport →</span>
+                                </div>
+                            </button>
+                            @RenderCalendar()
+                            <button type="button"
+                                    class="overview-supplies paper-card"
+                                    @onclick='() => view = "supplies"'>
+                                <span class="round-icon">
+                                    @RenderIcon("bag")
+                                </span>
+                                <div>
+                                    <span class="kicker">Supply List</span>
+                                    <h3>@($"{items.Count(item => !item.Checked)} items left")</h3>
+                                    <div class="overview-list">
+                                        @foreach (var item in items.Take(3))
+                                        {
+                                            <span>
+                                                @RenderIcon(item.Checked ? "check" : "plus", 15)
+                                                @item.Name
+                                            </span>
+                                        }
+                                    </div>
+                                </div>
+                            </button>
+                            @RenderVaccineRecord()
+                        </div>
+                    </div>
+                }
+                else if (view == "passport")
+                {
+                    <div class="dashboard-grid">
+                        <section class="passport-column">
+                            <div class="page-heading">
+                                <div>
+                                    <span class="kicker light">pet passport · PH 0426</span>
+                                    <h1>Hello, @(owner.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? owner)!</h1>
+                                </div>
+                                <span class="date-stamp">
+                                    MON
+                                    <br />
+                                    <strong>12</strong>
+                                    <br />
+                                    OCT
+                                </span>
+                            </div>
+                            <article class="passport-card">
+                                <span class="paw-clip">
+                                    @RenderIcon("paw", 34)
+                                </span>
+                                <span class="tape tape-coral">VERY GOOD PET</span>
+                                <div class="photo-side">
+                                    <div class="polaroid">
+                                        <img src="@petPhoto" alt="@($"{petName}'s profile")" />
+                                        <label class="photo-upload">
+                                            @RenderIcon("edit", 16)
+                                            Change photo
+                                            <InputFile accept="image/*" OnChange="UploadPetPhoto" />
+                                        </label>
+                                    </div>
+                                    <div class="adoption-stamp">
+                                        @RenderIcon("heart")
+                                        <span>
+                                            Adopted
+                                            <br />
+                                            <strong>04 · 01 · 25</strong>
+                                        </span>
+                                    </div>
+                                </div>
+                                <div class="pet-details">
+                                    <span class="micro-label">OFFICIAL PET PASSPORT</span>
+                                    @if (editingPassport)
+                                    {
+                                        <div class="editing-fields">
+                                            <label>
+                                                Pet name
+                                                <input @bind="petName" @bind:event="oninput" />
+                                            </label>
+                                            <label>
+                                                Owner
+                                                <input @bind="owner" @bind:event="oninput" />
+                                            </label>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <h2>
+                                            @petName
+                                            <span>she/her</span>
+                                        </h2>
+                                        <p class="subtitle">Chief snack inspector</p>
+                                    }
+                                    <div class="detail-grid">
+                                        <div>
+                                            <span>Birthday</span>
+                                            <strong>July 28, 2023</strong>
+                                        </div>
+                                        <div>
+                                            <span>Breed</span>
+                                            <strong>Shiba mix</strong>
+                                        </div>
+                                        <div>
+                                            <span>Pet parent</span>
+                                            <strong class="editable-value">
+                                                @owner
+                                                <button type="button"
+                                                        class="inline-edit"
+                                                        @onclick="() => editingPassport = true"
+                                                        aria-label="Edit owner name">
+                                                    @RenderIcon("edit", 13)
+                                                </button>
+                                            </strong>
+                                        </div>
+                                        <div>
+                                            <span>Current weight</span>
+                                            <strong>
+                                                9.4 kg <small>+0.2</small>
+                                            </strong>
+                                        </div>
+                                    </div>
+                                    <div class="allergies">
+                                        <span>Allergy watch</span>
+                                        <div>
+                                            <em>Chicken</em>
+                                            <em>Dust mites</em>
+                                            <em class="safe">No medication</em>
+                                        </div>
+                                    </div>
+                                    <div class="weight-line">
+                                        <span>Weight journey</span>
+                                        <div>
+                                            <i></i>
+                                            <i></i>
+                                            <i></i>
+                                            <i></i>
+                                            <i></i>
+                                        </div>
+                                        <small>8.8 kg — 9.4 kg</small>
+                                    </div>
+                                    <button type="button"
+                                            class="button edit-button"
+                                            @onclick="() => editingPassport = !editingPassport">
+                                        @RenderIcon(editingPassport ? "check" : "edit")
+                                        @(editingPassport ? "Save Pet Details" : "Edit Pet Details")
+                                    </button>
+                                </div>
+                            </article>
+                        </section>
+                        <aside class="right-column">
+                            @RenderCalendar()
+                            @RenderVaccineRecord()
+                        </aside>
+                    </div>
+                }
+                else if (view == "supplies")
+                {
+                    <div class="feature-page">
+                        <div class="feature-heading">
+                            <h1>Supply Checklist</h1>
+                        </div>
+                        <div class="supplies-layout">
+                            <section class="shopping-note">
+                                <span class="note-tape"></span>
+                                <div class="note-title">
+                                    <div>
+                                        <span>Today’s list</span>
+                                        <h2>@($"{petName}’s Supply List")</h2>
+                                    </div>
+                                    <span class="list-count">
+                                        @($"{items.Count(i => i.Checked)}/{items.Count}")
+                                    </span>
+                                </div>
+                                <div class="supply-list">
+                                    @foreach (var item in items)
+                                    {
+                                        <button type="button"
+                                                class="supply-item @(item.Checked ? "checked" : "")"
+                                                @onclick="() => ToggleSupply(item.Id)">
+                                            <span class="check-pill @item.Color">
+                                                @RenderIcon(item.Checked ? "check" : "plus")
+                                            </span>
+                                            <span>
+                                                <strong>@item.Name</strong>
+                                                <small>@item.Note</small>
+                                            </span>
+                                            <span class="supply-status">
+                                                @(item.Checked ? "packed" : "to buy")
+                                            </span>
+                                        </button>
+                                    }
+                                </div>
+                                <div class="add-item-row">
+                                    <input @bind="newItem"
+                                           @bind:event="oninput"
+                                           @onkeydown="HandleSupplyKeyDown"
+                                           placeholder="Add a new supply..." />
+                                    <button type="button" class="button" @onclick="AddSupplyItem">
+                                        @RenderIcon("plus") Add Item
+                                    </button>
+                                </div>
+                            </section>
+                            <aside class="supply-summary">
+                                <div class="basket-icon">
+                                    @RenderIcon("bag", 42)
+                                </div>
+                                <h3>@($"{items.Count(i => !i.Checked)} items left")</h3>
+                                <div class="mini-progress">
+                                    <span style="@($"width: {(items.Count > 0 ? (items.Count(i => i.Checked) * 100.0 / items.Count) : 0):0.##}%;")"></span>
+                                </div>
+                                <div class="tip-card">
+                                    <strong>Allergy reminder</strong>
+                                    <p>Avoid products containing chicken.</p>
+                                </div>
+                            </aside>
+                        </div>
+                    </div>
+                }
+                else if (view == "directory")
+                {
+                    <div class="feature-page">
+                        <div class="directory-heading">
+                            <div>
+                                <h1>Pet-friendly Places</h1>
+                            </div>
+                            <div class="directory-search">
+                                @RenderIcon("search")
+                                <input placeholder="Search clinics, parks, cafés..." />
+                            </div>
+                        </div>
+                        <div class="directory-layout">
+                            <section class="venue-grid">
+                                @for (int i = 0; i < venues.Count; i++)
+                                {
+                                    var venue = venues[i];
+                                    var indexLabel = $"0{i + 1}";
+                                    <article class="venue-card">
+                                        <div class="venue-illustration @venue.Color">
+                                            <span class="venue-number">@indexLabel</span>
+                                            @RenderIcon(venue.Icon, 46)
+                                            <span class="doodle-dots">· · ·</span>
+                                        </div>
+                                        <div class="venue-body">
+                                            <div class="venue-meta">
+                                                <span>@venue.Type</span>
+                                                <span>@venue.Distance</span>
+                                            </div>
+                                            <h3>@venue.Name</h3>
+                                            <p>@venue.Info</p>
+                                            <div>
+                                                <span class="status @(venue.Status == "24/7 Open" ? "completed" : "upcoming")">
+                                                    @venue.Status
+                                                </span>
+                                                <button type="button" class="button circle-button">
+                                                    @RenderIcon("location")
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </article>
+                                }
+                            </section>
+                            <aside class="map-card">
+                                <div class="map-lines"></div>
+                                <span class="map-pin pin-one">
+                                    @RenderIcon("paw")
+                                </span>
+                                <span class="map-pin pin-two">
+                                    @RenderIcon("heart")
+                                </span>
+                                <span class="map-pin pin-three">
+                                    @RenderIcon("location")
+                                </span>
+                                <div class="map-label">
+                                    <strong>Makati</strong>
+                                    <span>4 places nearby</span>
+                                </div>
+                            </aside>
+                        </div>
+                    </div>
+                }
+                else if (view == "account")
+                {
+                    <div class="account-page">
+                        <div class="feature-heading">
+                            <h1>Account</h1>
+                        </div>
+                        <section class="account-card">
+                            <div class="account-photo">
+                                <img src="@ownerPhoto" alt="@($"{owner}'s profile")" />
+                                <label class="photo-upload">
+                                    @RenderIcon("edit", 16)
+                                    Change photo
+                                    <InputFile accept="image/*" OnChange="UploadOwnerPhoto" />
+                                </label>
+                            </div>
+                            <div class="account-fields">
+                                <span class="kicker">Pet parent information</span>
+                                <h2>@owner</h2>
+                                <label class="field">
+                                    <span>Owner name</span>
+                                    <span class="input-wrap">
+                                        @RenderIcon("user")
+                                        <input @bind="owner" @bind:event="oninput" />
+                                    </span>
+                                </label>
+                                <label class="field">
+                                    <span>Username</span>
+                                    <span class="input-wrap">
+                                        @RenderIcon("paw")
+                                        <input @bind="username" @bind:event="oninput" />
+                                    </span>
+                                </label>
+                                <label class="field">
+                                    <span>Email address</span>
+                                    <span class="input-wrap">
+                                        @RenderIcon("mail")
+                                        <input @bind="email" @bind:event="oninput" type="email" />
+                                    </span>
+                                </label>
+                                <button type="button" class="button primary-cta">
+                                    @RenderIcon("check") Save account
+                                </button>
+                            </div>
+                        </section>
+                    </div>
+                }
+            </div>
+        </section>
+    </main>
+}
 
-Welcome to your new app.
+@code {
+    private string screen = "cover";
+    private string view = "dashboard";
+    private string authTab = "login";
+    private int progress = 0;
+
+    private string authUsername = "mika.pets";
+    private string username = "mika.pets";
+    private string owner = "Mika Santos";
+    private string email = "mika@petmail.ph";
+    private string password = "petkoyan";
+    private string petName = "Mochi";
+    private string petPhoto = "/assets/default-pet.svg";
+    private string ownerPhoto = "/assets/default-owner.svg";
+    private string searchQuery = "";
+    private string newItem = "";
+    private bool editingPassport = false;
+
+    private System.Threading.Timer? loadingTimer;
+
+    private sealed class SupplyItem
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = "";
+        public string Note { get; set; } = "";
+        public bool Checked { get; set; }
+        public string Color { get; set; } = "coral";
+    }
+
+    private sealed record NavItem(string Id, string Label, string Icon);
+    private sealed record VenueItem(string Type, string Name, string Distance, string Info, string Status, string Icon, string Color);
+
+    private readonly List<NavItem> navItems = new()
+    {
+        new("dashboard", "Dashboard", "heart"),
+        new("passport", "Pet Passport", "passport"),
+        new("supplies", "Supply List", "bag"),
+        new("directory", "Directory", "location"),
+        new("account", "Account", "user"),
+    };
+
+    private readonly List<SupplyItem> items = new()
+    {
+        new() { Id = 1, Name = "Salmon kibble", Note = "2 kg bag · low stock", Checked = false, Color = "coral" },
+        new() { Id = 2, Name = "Dental chews", Note = "Chicken-free, please", Checked = true, Color = "sage" },
+        new() { Id = 3, Name = "Poop bags", Note = "Lavender · 4 rolls", Checked = false, Color = "teal" },
+        new() { Id = 4, Name = "Paw balm", Note = "For tiny dry toe beans", Checked = true, Color = "yellow" },
+    };
+
+    private readonly List<VenueItem> venues = new()
+    {
+        new("Emergency Vet", "PawCare Animal Clinic", "0.8 km", "Open all day · Walk-ins welcome", "24/7 Open", "heart", "sage"),
+        new("Pet-friendly Café", "Barkada Brew", "1.2 km", "Outdoor seating · Water bowls", "Pet-Friendly", "paw", "yellow"),
+        new("Grooming Salon", "Fluff & Fold", "2.4 km", "Open until 7 PM · Booking required", "Open Today", "edit", "coral"),
+        new("Weekend Park", "Ayala Triangle Gardens", "3.1 km", "Leash required · Wide green lawn", "Pet-Friendly", "location", "teal"),
+    };
+
+    private readonly string[] calendarDays = { "S", "M", "T", "W", "T", "F", "S" };
+
+    private void StartLoading()
+    {
+        progress = 0;
+        screen = "loading";
+        loadingTimer?.Dispose();
+        loadingTimer = new System.Threading.Timer(OnLoadingTick, null, 70, 70);
+    }
+
+    private void OnLoadingTick(object? state)
+    {
+        _ = InvokeAsync(async () =>
+        {
+            if (progress >= 100)
+            {
+                loadingTimer?.Dispose();
+                loadingTimer = null;
+                await Task.Delay(350);
+                screen = "auth";
+                StateHasChanged();
+                return;
+            }
+
+            progress = Math.Min(100, progress + 4);
+            StateHasChanged();
+        });
+    }
+
+    private void HandleAuthSubmit()
+    {
+        if (!string.IsNullOrWhiteSpace(authUsername))
+        {
+            username = authUsername.Trim();
+        }
+        screen = "app";
+    }
+
+    private void HandleLogout()
+    {
+        authUsername = username;
+        screen = "auth";
+    }
+
+    private void ToggleSupply(int id)
+    {
+        var target = items.FirstOrDefault(i => i.Id == id);
+        if (target is not null)
+        {
+            target.Checked = !target.Checked;
+        }
+    }
+
+    private void AddSupplyItem()
+    {
+        if (string.IsNullOrWhiteSpace(newItem))
+        {
+            return;
+        }
+
+        items.Add(new SupplyItem
+        {
+            Id = (items.Count > 0 ? items.Max(i => i.Id) : 0) + 1,
+            Name = newItem.Trim(),
+            Note = "Just added to the list",
+            Checked = false,
+            Color = "coral",
+        });
+        newItem = "";
+    }
+
+    private void HandleSupplyKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            AddSupplyItem();
+        }
+    }
+
+    private async Task UploadPetPhoto(InputFileChangeEventArgs e)
+    {
+        var dataUrl = await ReadFileAsDataUrlAsync(e.File);
+        if (dataUrl is not null)
+        {
+            petPhoto = dataUrl;
+        }
+    }
+
+    private async Task UploadOwnerPhoto(InputFileChangeEventArgs e)
+    {
+        var dataUrl = await ReadFileAsDataUrlAsync(e.File);
+        if (dataUrl is not null)
+        {
+            ownerPhoto = dataUrl;
+        }
+    }
+
+    private static async Task<string?> ReadFileAsDataUrlAsync(IBrowserFile? file)
+    {
+        if (file is null)
+        {
+            return null;
+        }
+
+        const long maxFileSize = 5 * 1024 * 1024;
+        await using var stream = file.OpenReadStream(maxFileSize);
+        using var ms = new System.IO.MemoryStream();
+        await stream.CopyToAsync(ms);
+        var base64 = Convert.ToBase64String(ms.ToArray());
+        var contentType = string.IsNullOrWhiteSpace(file.ContentType) ? "image/png" : file.ContentType;
+        return $"data:{contentType};base64,{base64}";
+    }
+
+    private RenderFragment RenderLogo(bool compact = false) => __builder =>
+    {
+        <div class="logo @(compact ? "logo-compact" : "")" aria-label="PetKoYan!">
+            <span>PetKo</span>
+            <span>‘Yan!</span>
+        </div>
+    };
+
+    private RenderFragment RenderCalendar() => __builder =>
+    {
+        <section class="paper-card calendar-card">
+            <div class="calendar-top">
+                <span class="month-tag">2026</span>
+                <div>
+                    <span>October</span>
+                    <small>care calendar</small>
+                </div>
+                @RenderIcon("calendar")
+            </div>
+            <div class="calendar-grid">
+                @foreach (var day in calendarDays)
+                {
+                    <b>@day</b>
+                }
+                @for (int i = 0; i < 35; i++)
+                {
+                    int date = i - 3;
+                    string dayClass = date == 14
+                        ? "selected-day"
+                        : (date < 1 || date > 31 ? "muted-day" : "");
+                    <span class="@dayClass">
+                        @(date > 0 && date < 32 ? date.ToString() : "")
+                    </span>
+                }
+            </div>
+            <div class="calendar-note">
+                <span></span> Oct 14 · Grooming at 2:30 PM
+            </div>
+        </section>
+    };
+
+    private RenderFragment RenderVaccineRecord() => __builder =>
+    {
+        <section class="paper-card vaccine-card">
+            <div class="section-title">
+                <div>
+                    <span class="kicker">health notes</span>
+                    <h3>Vaccination Record</h3>
+                </div>
+                <span class="round-icon">
+                    @RenderIcon("heart")
+                </span>
+            </div>
+            <div class="vaccine-list">
+                <div>
+                    <span class="vax-icon">R</span>
+                    <p>
+                        <strong>Anti-Rabies</strong>
+                        <small>Apr 01, 2026 · Dr. Cruz</small>
+                    </p>
+                    <span class="status completed">Completed</span>
+                </div>
+                <div>
+                    <span class="vax-icon teal">5</span>
+                    <p>
+                        <strong>5-in-1 Booster</strong>
+                        <small>Oct 18, 2026 · PawCare</small>
+                    </p>
+                    <span class="status upcoming">Upcoming</span>
+                </div>
+                <div>
+                    <span class="vax-icon yellow">K</span>
+                    <p>
+                        <strong>Kennel Cough</strong>
+                        <small>Dec 04, 2026 · PawCare</small>
+                    </p>
+                    <span class="status upcoming">Upcoming</span>
+                </div>
+            </div>
+            <button type="button" class="button outline-button">View all medical notes</button>
+        </section>
+    };
+
+    private RenderFragment RenderIcon(string name, int size = 20) => __builder =>
+    {
+        <svg class="icon" width="@size" height="@size" viewBox="0 0 24 24" aria-hidden="true">
+            @switch (name)
+            {
+                case "search":
+                    <circle cx="11" cy="11" r="7" />
+                    <path d="m20 20-4-4" />
+                    break;
+                case "close":
+                    <path d="M6 6l12 12M18 6 6 18" />
+                    break;
+                case "paw":
+                    <ellipse cx="8" cy="7" rx="2.3" ry="3" />
+                    <ellipse cx="16" cy="7" rx="2.3" ry="3" />
+                    <ellipse cx="4.5" cy="12" rx="2" ry="2.7" />
+                    <ellipse cx="19.5" cy="12" rx="2" ry="2.7" />
+                    <path d="M7 18c0-3 2.2-5 5-5s5 2 5 5c0 2-1.8 3-5 3s-5-1-5-3Z" />
+                    break;
+                case "mail":
+                    <rect x="3" y="5" width="18" height="14" rx="3" />
+                    <path d="m4 7 8 6 8-6" />
+                    break;
+                case "lock":
+                    <rect x="5" y="10" width="14" height="11" rx="3" />
+                    <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+                    break;
+                case "user":
+                    <circle cx="12" cy="8" r="4" />
+                    <path d="M4 21c.6-5 3-7 8-7s7.4 2 8 7" />
+                    break;
+                case "edit":
+                    <path d="m4 20 4.5-1L19 8.5 15.5 5 5 15.5 4 20Z" />
+                    <path d="m13.8 6.7 3.5 3.5" />
+                    break;
+                case "check":
+                    <path d="m5 12 4 4L19 6" />
+                    break;
+                case "plus":
+                    <path d="M12 5v14M5 12h14" />
+                    break;
+                case "calendar":
+                    <rect x="3" y="5" width="18" height="16" rx="3" />
+                    <path d="M7 3v4M17 3v4M3 10h18" />
+                    break;
+                case "location":
+                    <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" />
+                    <circle cx="12" cy="10" r="2.5" />
+                    break;
+                case "heart":
+                    <path d="M20.8 5.7c-2.5-2.7-6.6-1.5-8.8 1.2-2.2-2.7-6.3-3.9-8.8-1.2C.2 9 2.3 14.2 12 21c9.7-6.8 11.8-12 8.8-15.3Z" />
+                    break;
+                case "bag":
+                    <path d="M5 8h14l-1 13H6L5 8Z" />
+                    <path d="M9 9V6a3 3 0 0 1 6 0v3" />
+                    break;
+                case "passport":
+                    <rect x="5" y="3" width="14" height="18" rx="2" />
+                    <circle cx="12" cy="11" r="3" />
+                    <path d="M9 11h6M12 8v6" />
+                    break;
+            }
+        </svg>
+    };
+
+    public void Dispose()
+    {
+        loadingTimer?.Dispose();
+    }
+}
