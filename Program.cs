@@ -44,13 +44,7 @@ if (!app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
-app.UseStaticFiles(new StaticFileOptions
-{
-    OnPrepareResponse = ctx =>
-    {
-        ctx.Context.Response.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate";
-    }
-});
+app.UseStaticFiles();
 
 app.UseAntiforgery();
 
