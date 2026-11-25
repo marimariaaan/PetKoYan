@@ -1,6 +1,11 @@
 @page "/"
 @rendermode InteractiveServer
 @implements IDisposable
+@using System.Text.Json
+@using System.Text.Json.Serialization
+@inject IJSRuntime JS
+@inject IWebHostEnvironment Env
+@inject IHttpClientFactory HttpClientFactory
 
 <PageTitle>PetKo‘Yan!</PageTitle>
 
@@ -12,19 +17,13 @@
         <div class="cloud cloud-bl"></div>
         <div class="cloud cloud-br"></div>
         <div class="cover-content">
-            <span class="eyebrow">A tiny journal for very big love</span>
+            <span class="eyebrow">Passport for Your Pets!</span>
             @RenderLogo()
-            <p>Health notes, happy places, and everything your best friend needs.</p>
             <button class="button sticker-button" type="button" @onclick="StartLoading">
-                <span>Open Journal</span>
+                <span>Open Passport</span>
                 <span class="book-mark" aria-hidden="true">▤</span>
             </button>
         </div>
-        <span class="floating-sticker sticker-one">
-            @RenderIcon("paw", 28)
-        </span>
-        <span class="floating-sticker sticker-two">Best friend</span>
-        <span class="cover-note">Made for pet parents</span>
     </main>
 }
 else if (screen == "loading")
@@ -50,25 +49,29 @@ else if (screen == "loading")
 else if (screen == "auth")
 {
     <main class="auth-page swirl-bg">
+        <button class="button auth-back" type="button" @onclick='() => screen = "cover"'>
+            @RenderIcon("left", 24)
+            <span class="visually-hidden">Back to the Opening</span>
+        </button>
         <div class="auth-shell">
             <section class="auth-intro">
                 @RenderLogo()
-                <h2>One journal for every kind of pet.</h2>
+                <h2>Passport For Every Kind Of Pet</h2>
                 <div class="auth-dog-sticker">
-                    <img src="/assets/default-pet.svg" alt="PetKoYan pet mascot" />
+                    <img src="/assets/petko-dog.gif" alt="A playful orange dog wagging its tail" />
                 </div>
-                <span class="tape tape-teal">Welcome, pet parent!</span>
+                <span class="tape tape-teal">Welcome, Pet Parent!</span>
             </section>
             <section class="auth-card">
                 <div class="auth-tabs" role="tablist" aria-label="Authentication">
                     <button class="button @(authTab == "login" ? "active" : "")"
                             type="button"
-                            @onclick='() => authTab = "login"'>
+                            @onclick='() => SwitchAuthTab("login")'>
                         Log In
                     </button>
                     <button class="button @(authTab == "signup" ? "active" : "")"
                             type="button"
-                            @onclick='() => authTab = "signup"'>
+                            @onclick='() => SwitchAuthTab("signup")'>
                         Sign Up
                     </button>
                 </div>
@@ -83,104 +86,140 @@ else if (screen == "auth")
                         <h3>@(authTab == "login" ? "Log in" : "Create account")</h3>
                     </div>
                 </div>
+                @if (authTab == "login" && !isAdminLogin && users.Count == 0)
+                {
+                    <p class="account-notice">
+                        Account does not exist yet. Please create an account first.
+                    </p>
+                }
                 <form @onsubmit="HandleAuthSubmit" @onsubmit:preventDefault>
-                    @if (authTab == "signup")
+                    @if (!isAdminLogin)
                     {
+                        @if (authTab == "signup")
+                        {
+                            <label class="field">
+                                <span>Owner name</span>
+                                <span class="input-wrap">
+                                    @RenderIcon("user")
+                                    <input @bind="authOwner" @bind:event="oninput" placeholder="Your name" required />
+                                </span>
+                            </label>
+                        }
                         <label class="field">
-                            <span>Owner name</span>
+                            <span>Username</span>
                             <span class="input-wrap">
                                 @RenderIcon("user")
-                                <input @bind="owner" @bind:event="oninput" placeholder="Your name" />
+                                <input @bind="authUsername"
+                                       @bind:event="oninput"
+                                       placeholder="Choose a username"
+                                       required />
+                            </span>
+                        </label>
+                        <label class="field">
+                            <span>Email address</span>
+                            <span class="input-wrap">
+                                @RenderIcon("mail")
+                                <input type="email"
+                                       @bind="authEmail"
+                                       @bind:event="oninput"
+                                       placeholder="you@example.com"
+                                       required />
+                            </span>
+                        </label>
+                        <label class="field">
+                            <span>Password</span>
+                            <span class="input-wrap">
+                                @RenderIcon("lock")
+                                <input type="password"
+                                       @bind="authPassword"
+                                       @bind:event="oninput"
+                                       placeholder="At least 8 characters"
+                                       minlength="8"
+                                       required />
                             </span>
                         </label>
                     }
-                    <label class="field">
-                        <span>Username</span>
-                        <span class="input-wrap">
-                            @RenderIcon("user")
-                            <input @bind="authUsername"
-                                   @bind:event="oninput"
-                                   placeholder="Choose a username"
-                                   required />
-                        </span>
-                    </label>
-                    <label class="field">
-                        <span>Email address</span>
-                        <span class="input-wrap">
-                            @RenderIcon("mail")
-                            <input type="email"
-                                   @bind="email"
-                                   @bind:event="oninput"
-                                   placeholder="you@example.com" />
-                        </span>
-                    </label>
-                    <label class="field">
-                        <span>Password</span>
-                        <span class="input-wrap">
-                            @RenderIcon("lock")
-                            <input type="password"
-                                   @bind="password"
-                                   @bind:event="oninput"
-                                   placeholder="At least 8 characters" />
-                        </span>
-                    </label>
-                    <div class="auth-options">
-                        <label>
-                            <input type="checkbox" checked /> Remember me
+                    @if (authTab == "login" && !isAdminLogin)
+                    {
+                        <div class="auth-options forgot-options">
+                            <button type="button" class="text-button" @onclick="HandleForgotPassword">
+                                Forgot password?
+                            </button>
+                        </div>
+                    }
+                    @if (authTab == "login")
+                    {
+                        <label class="admin-access-toggle">
+                            <input type="checkbox"
+                                   checked="@isAdminLogin"
+                                   @onchange="(e) => { isAdminLogin = e.Value is true; authMessage = string.Empty; }" />
+                            <span>
+                                <strong>Admin access</strong>
+                                <small>Use an admin code to manage map places</small>
+                            </span>
                         </label>
-                        <button type="button" class="text-button">
-                            Forgot password?
-                        </button>
-                    </div>
-                    <button type="submit" class="button primary-cta">
-                        @(authTab == "login"
-                            ? $"Log In as @{(string.IsNullOrWhiteSpace(authUsername) ? "username" : authUsername)}"
-                            : $"Create @{(string.IsNullOrWhiteSpace(authUsername) ? "username" : authUsername)}")
+                    }
+                    @if (isAdminLogin)
+                    {
+                        <label class="field admin-code-field">
+                            <span>Admin code</span>
+                            <span class="input-wrap">
+                                @RenderIcon("lock")
+                                <input type="password"
+                                       @bind="adminCodeInput"
+                                       @bind:event="oninput"
+                                       placeholder="Enter your admin code"
+                                       autocomplete="off"
+                                       required />
+                            </span>
+                        </label>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(authMessage))
+                    {
+                        <p class="form-message">@authMessage</p>
+                    }
+                    <button type="submit" class="button primary-cta @(authTab == "signup" ? "signup-cta" : "")">
+                        @(isAdminLogin
+                            ? "Open Admin Dashboard"
+                            : authTab == "login"
+                                ? $"Log In as @{(string.IsNullOrWhiteSpace(authUsername) ? "username" : authUsername)}"
+                                : $"Create @{(string.IsNullOrWhiteSpace(authUsername) ? "username" : authUsername)}")
                         @RenderIcon("paw")
                     </button>
                 </form>
-                <div class="divider">
-                    <span>or continue with</span>
-                </div>
-                <div class="social-row">
-                    <button type="button" class="button social">
-                        <strong>G</strong> Google
-                    </button>
-                    <button type="button" class="button social">
-                        <strong>f</strong> Facebook
-                    </button>
-                </div>
             </section>
         </div>
     </main>
 }
 else
 {
+    var activePet = ActivePetEntry;
+    var pet = activePet.Pet;
+    var healthRecords = activePet.HealthRecords;
+    var dashboardPet = pets[Math.Clamp(dashboardPetIndex, 0, Math.Max(0, pets.Count - 1))];
+    var navItems = IsAdmin ? adminNavItems : userNavItems;
+    var searchResults = GetSearchResults();
+
     <main class="app-shell">
         <aside class="sidebar">
             @RenderLogo(true)
             <nav>
-                <span class="nav-label">MY JOURNAL</span>
-                @foreach (var item in navItems)
-                {
-                    <button type="button"
-                            class="button @(view == item.Id ? "active" : "")"
-                            @onclick="() => view = item.Id">
-                        @RenderIcon(item.Icon)
-                        <span>@item.Label</span>
-                    </button>
-                }
+                <span class="nav-label">Dashboard</span>
+                <div class="nav-items">
+                    @foreach (var item in navItems)
+                    {
+                        <button type="button"
+                                class="button @(view == item.Id ? "active" : "")"
+                                @onclick="() => SelectView(item.Id)">
+                            @RenderIcon(item.Icon)
+                            <span>@item.Label</span>
+                        </button>
+                    }
+                </div>
+                <button type="button" class="button logout" @onclick="() => showLogoutConfirm = true">
+                    Log out
+                </button>
             </nav>
-            <div class="sidebar-card">
-                <span class="mini-paw">
-                    @RenderIcon("paw")
-                </span>
-                <strong>All caught up!</strong>
-                <p>@($"{petName}’s records are up to date.")</p>
-            </div>
-            <button type="button" class="button logout" @onclick="HandleLogout">
-                Log out
-            </button>
         </aside>
         <section class="main-panel">
             <header class="topbar">
@@ -189,75 +228,132 @@ else
                     <input aria-label="Search journal"
                            @bind="searchQuery"
                            @bind:event="oninput"
-                           placeholder="Search Mochi’s journal..." />
+                           placeholder="Search all pet passports..." />
                     <button type="button" class="button" @onclick='() => searchQuery = ""'>
                         @RenderIcon("close", 17)
                     </button>
+                    @if (searchResults.Count > 0)
+                    {
+                        <div class="search-results">
+                            @foreach (var res in searchResults)
+                            {
+                                <button type="button" @onclick="() => OpenSearchResult(res.PetIndex)">
+                                    <span class="search-result-icon passport" aria-hidden="true">
+                                        @RenderIcon("passport", 17)
+                                    </span>
+                                    <span>
+                                        <strong>@res.Title</strong>
+                                        <small>@res.Detail</small>
+                                    </span>
+                                    <em>Pet Passport</em>
+                                </button>
+                            }
+                        </div>
+                    }
                 </div>
-                <div class="profile-badge">
-                    <img src="@ownerPhoto" alt="@($"{owner}'s profile")" />
-                    <div>
-                        <span>Pet parent</span>
-                        <strong>@($"@{username}")</strong>
+                @if (IsAdmin)
+                {
+                    <div class="admin-identity" aria-label="Admin mode">
+                        <span class="paw-seal">
+                            @RenderIcon("paw", 18)
+                        </span>
+                        <div>
+                            <span>Single admin identity</span>
+                            <strong>Admin</strong>
+                        </div>
                     </div>
-                    <span class="online-dot"></span>
-                </div>
+                }
+                else
+                {
+                    <button type="button"
+                            class="profile-badge"
+                            @onclick='() => SelectView("account")'
+                            aria-label="Open account">
+                        <img src="@ownerPhoto" alt="@($"{owner}'s profile")" />
+                        <div>
+                            <span>Pet parent</span>
+                            <strong>@($"@{username}")</strong>
+                        </div>
+                        <span class="online-dot"></span>
+                    </button>
+                }
             </header>
             <div class="content-area">
                 @if (view == "dashboard")
                 {
                     <div class="overview-page">
                         <div class="feature-heading">
-                            <h1>Dashboard</h1>
+                            <h1>Home</h1>
                         </div>
                         <div class="overview-grid">
-                            <button type="button" class="overview-passport" @onclick='() => view = "passport"'>
-                                <span class="paw-clip">
-                                    @RenderIcon("paw", 30)
-                                </span>
-                                <img src="@petPhoto" alt="@($"{petName}'s profile")" />
-                                <div>
-                                    <span class="kicker">Pet Passport</span>
-                                    <h2>@petName</h2>
-                                    <dl>
+                            <div class="passport-stack">
+                                <div class="passport-flipper flip-@dashboardFlipState">
+                                    <div class="overview-passport passport-front"
+                                         role="button"
+                                         tabindex="0"
+                                         @onclick="() => OpenDashboardPassport(false)">
+                                        <span class="paw-clip">
+                                            @RenderIcon("paw", 30)
+                                        </span>
+                                        <img src="@dashboardPet.Photo"
+                                             alt="@(string.IsNullOrWhiteSpace(dashboardPet.Pet.Name) ? "Pet profile" : $"{dashboardPet.Pet.Name}'s profile")" />
                                         <div>
-                                            <dt>Breed</dt>
-                                            <dd>Shiba mix</dd>
+                                            <span class="kicker">Pet Passport</span>
+                                            <h2>@(string.IsNullOrWhiteSpace(dashboardPet.Pet.Name) ? "Pet Name" : dashboardPet.Pet.Name)</h2>
+                                            <dl>
+                                                <div>
+                                                    <dt>Breed</dt>
+                                                    <dd>@(string.IsNullOrWhiteSpace(dashboardPet.Pet.Breed) ? "—" : dashboardPet.Pet.Breed)</dd>
+                                                </div>
+                                                <div>
+                                                    <dt>Weight</dt>
+                                                    <dd>@(string.IsNullOrWhiteSpace(dashboardPet.Pet.CurrentWeight) ? "—" : dashboardPet.Pet.CurrentWeight)</dd>
+                                                </div>
+                                                <div>
+                                                    <dt>Allergies</dt>
+                                                    <dd>@(string.IsNullOrWhiteSpace(dashboardPet.Pet.Allergies) ? "—" : dashboardPet.Pet.Allergies)</dd>
+                                                </div>
+                                            </dl>
+                                            <span class="open-link">Open Pet Passport →</span>
+                                            <span class="dashboard-pager" @onclick:stopPropagation="true">
+                                                <button type="button" class="button pager-button" @onclick='() => FlipDashboardPet("previous")'>
+                                                    @RenderIcon("left", 16)
+                                                </button>
+                                                <b>@($"{dashboardPetIndex + 1} / {pets.Count}")</b>
+                                                <button type="button" class="button pager-button" @onclick='() => FlipDashboardPet("next")'>
+                                                    @RenderIcon("right", 16)
+                                                </button>
+                                            </span>
                                         </div>
-                                        <div>
-                                            <dt>Weight</dt>
-                                            <dd>9.4 kg</dd>
-                                        </div>
-                                        <div>
-                                            <dt>Allergies</dt>
-                                            <dd>Chicken</dd>
-                                        </div>
-                                    </dl>
-                                    <span class="open-link">Open Pet Passport →</span>
+                                    </div>
                                 </div>
-                            </button>
-                            @RenderCalendar()
+                            </div>
+                            @RenderCalendar(dashboardPet.HealthRecords, () => OpenDashboardPassport(true))
                             <button type="button"
                                     class="overview-supplies paper-card"
-                                    @onclick='() => view = "supplies"'>
+                                    @onclick='() => SelectView("supplies")'>
                                 <span class="round-icon">
                                     @RenderIcon("bag")
                                 </span>
                                 <div>
-                                    <span class="kicker">Supply List</span>
-                                    <h3>@($"{items.Count(item => !item.Checked)} items left")</h3>
+                                    <span class="kicker">Inventory</span>
+                                    <h3>Supply List</h3>
                                     <div class="overview-list">
-                                        @foreach (var item in items.Take(3))
+                                        @foreach (var item in supplies)
                                         {
-                                            <span>
-                                                @RenderIcon(item.Checked ? "check" : "plus", 15)
+                                            var itemStatus = GetSupplyStatus(item);
+                                            <span class="supply-state-@itemStatus">
+                                                <span class="supply-icon @itemStatus">
+                                                    @RenderIcon(itemStatus == "bought" ? "check" : itemStatus == "low" ? "alert" : "close", 18)
+                                                </span>
                                                 @item.Name
                                             </span>
                                         }
                                     </div>
+                                    <span class="outline-button dashboard-open-button">Open in Supply List →</span>
                                 </div>
                             </button>
-                            @RenderVaccineRecord()
+                            @RenderVaccineRecord(dashboardPet.HealthRecords, false, () => OpenDashboardPassport(true))
                         </div>
                     </div>
                 }
@@ -266,39 +362,43 @@ else
                     <div class="dashboard-grid">
                         <section class="passport-column">
                             <div class="page-heading">
-                                <div>
-                                    <span class="kicker light">pet passport · PH 0426</span>
-                                    <h1>Hello, @(owner.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? owner)!</h1>
+                                <h1>Pet Data</h1>
+                                <div class="passport-actions">
+                                    <div class="pet-pager" aria-label="Choose a pet passport">
+                                        <button type="button"
+                                                class="button pager-button"
+                                                @onclick="() => FlipPassportPet(activePetIndex == 0 ? pets.Count - 1 : activePetIndex - 1)">
+                                            @RenderIcon("left", 17)
+                                        </button>
+                                        <span>@($"Pet {activePetIndex + 1} of {pets.Count}")</span>
+                                        <button type="button"
+                                                class="button pager-button"
+                                                @onclick="() => FlipPassportPet((activePetIndex + 1) % pets.Count)">
+                                            @RenderIcon("right", 17)
+                                        </button>
+                                    </div>
+                                    <button type="button" class="button add-pet-button" @onclick="AddAnotherPet">
+                                        @RenderIcon("plus", 18)
+                                        Add another pet
+                                    </button>
                                 </div>
-                                <span class="date-stamp">
-                                    MON
-                                    <br />
-                                    <strong>12</strong>
-                                    <br />
-                                    OCT
-                                </span>
                             </div>
-                            <article class="passport-card">
+                            <article class="passport-card flip-@passportFlipState">
                                 <span class="paw-clip">
                                     @RenderIcon("paw", 34)
                                 </span>
-                                <span class="tape tape-coral">VERY GOOD PET</span>
                                 <div class="photo-side">
                                     <div class="polaroid">
-                                        <img src="@petPhoto" alt="@($"{petName}'s profile")" />
-                                        <label class="photo-upload">
-                                            @RenderIcon("edit", 16)
-                                            Change photo
-                                            <InputFile accept="image/*" OnChange="UploadPetPhoto" />
-                                        </label>
-                                    </div>
-                                    <div class="adoption-stamp">
-                                        @RenderIcon("heart")
-                                        <span>
-                                            Adopted
-                                            <br />
-                                            <strong>04 · 01 · 25</strong>
-                                        </span>
+                                        <img src="@activePet.Photo"
+                                             alt="@(string.IsNullOrWhiteSpace(pet.Name) ? "Pet profile" : $"{pet.Name}'s profile")" />
+                                        @if (editingPassport)
+                                        {
+                                            <label class="photo-upload">
+                                                @RenderIcon("edit", 16)
+                                                Change photo
+                                                <InputFile accept="image/*" OnChange="UploadPetPhoto" />
+                                            </label>
+                                        }
                                     </div>
                                 </div>
                                 <div class="pet-details">
@@ -308,86 +408,159 @@ else
                                         <div class="editing-fields">
                                             <label>
                                                 Pet name
-                                                <input @bind="petName" @bind:event="oninput" />
+                                                <input value="@pet.Name" @oninput="(e) => UpdatePetField(p => p.Name = e.Value?.ToString() ?? string.Empty)" />
                                             </label>
                                             <label>
-                                                Owner
-                                                <input @bind="owner" @bind:event="oninput" />
+                                                Pet parent
+                                                <input value="@pet.PetParent" @oninput="(e) => UpdatePetField(p => p.PetParent = e.Value?.ToString() ?? string.Empty)" />
                                             </label>
                                         </div>
                                     }
                                     else
                                     {
-                                        <h2>
-                                            @petName
-                                            <span>she/her</span>
-                                        </h2>
-                                        <p class="subtitle">Chief snack inspector</p>
+                                        <h2>@(string.IsNullOrWhiteSpace(pet.Name) ? "Pet Name" : pet.Name)</h2>
+                                        <p class="subtitle">@(string.IsNullOrWhiteSpace(pet.AnimalType) ? "Add your pet’s details" : pet.AnimalType)</p>
                                     }
                                     <div class="detail-grid">
                                         <div>
-                                            <span>Birthday</span>
-                                            <strong>July 28, 2023</strong>
+                                            <span>Animal type</span>
+                                            @if (editingPassport)
+                                            {
+                                                <input id="pet-animalType"
+                                                       value="@pet.AnimalType"
+                                                       @oninput="(e) => UpdatePetField(p => p.AnimalType = e.Value?.ToString() ?? string.Empty)"
+                                                       placeholder="Dog, cat, bird..." />
+                                            }
+                                            else
+                                            {
+                                                <strong>@(string.IsNullOrWhiteSpace(pet.AnimalType) ? "Not set" : pet.AnimalType)</strong>
+                                            }
                                         </div>
                                         <div>
                                             <span>Breed</span>
-                                            <strong>Shiba mix</strong>
+                                            @if (editingPassport)
+                                            {
+                                                <input id="pet-breed"
+                                                       value="@pet.Breed"
+                                                       @oninput="(e) => UpdatePetField(p => p.Breed = e.Value?.ToString() ?? string.Empty)"
+                                                       placeholder="Breed" />
+                                            }
+                                            else
+                                            {
+                                                <strong>@(string.IsNullOrWhiteSpace(pet.Breed) ? "Not set" : pet.Breed)</strong>
+                                            }
+                                        </div>
+                                        <div>
+                                            <span>Birthday</span>
+                                            @if (editingPassport)
+                                            {
+                                                <input id="pet-birthday"
+                                                       type="date"
+                                                       value="@pet.Birthday"
+                                                       @onchange="(e) => UpdatePetField(p => p.Birthday = e.Value?.ToString() ?? string.Empty)" />
+                                            }
+                                            else
+                                            {
+                                                <strong>@(string.IsNullOrWhiteSpace(pet.Birthday) ? "Not set" : pet.Birthday)</strong>
+                                            }
                                         </div>
                                         <div>
                                             <span>Pet parent</span>
                                             <strong class="editable-value">
-                                                @owner
+                                                @(string.IsNullOrWhiteSpace(pet.PetParent) ? "Not set" : pet.PetParent)
                                                 <button type="button"
                                                         class="inline-edit"
                                                         @onclick="() => editingPassport = true"
-                                                        aria-label="Edit owner name">
+                                                        aria-label="Edit pet parent name">
                                                     @RenderIcon("edit", 13)
                                                 </button>
                                             </strong>
                                         </div>
                                         <div>
                                             <span>Current weight</span>
-                                            <strong>
-                                                9.4 kg <small>+0.2</small>
-                                            </strong>
+                                            @if (editingPassport)
+                                            {
+                                                <input id="pet-currentWeight"
+                                                       value="@pet.CurrentWeight"
+                                                       @oninput="(e) => UpdatePetField(p => p.CurrentWeight = e.Value?.ToString() ?? string.Empty)"
+                                                       placeholder="e.g. 9.4 kg" />
+                                            }
+                                            else
+                                            {
+                                                <strong>@(string.IsNullOrWhiteSpace(pet.CurrentWeight) ? "Not set" : pet.CurrentWeight)</strong>
+                                            }
                                         </div>
                                     </div>
                                     <div class="allergies">
                                         <span>Allergy watch</span>
-                                        <div>
-                                            <em>Chicken</em>
-                                            <em>Dust mites</em>
-                                            <em class="safe">No medication</em>
-                                        </div>
+                                        @if (editingPassport)
+                                        {
+                                            <input id="pet-allergies"
+                                                   value="@pet.Allergies"
+                                                   @oninput="(e) => UpdatePetField(p => p.Allergies = e.Value?.ToString() ?? string.Empty)"
+                                                   placeholder="List allergies or write None" />
+                                        }
+                                        else
+                                        {
+                                            <div>
+                                                <em>@(string.IsNullOrWhiteSpace(pet.Allergies) ? "Not set" : pet.Allergies)</em>
+                                            </div>
+                                        }
                                     </div>
-                                    <div class="weight-line">
-                                        <span>Weight journey</span>
-                                        <div>
-                                            <i></i>
-                                            <i></i>
-                                            <i></i>
-                                            <i></i>
-                                            <i></i>
-                                        </div>
-                                        <small>8.8 kg — 9.4 kg</small>
+                                    <div class="important-notes">
+                                        <span>Important notes</span>
+                                        @if (editingPassport)
+                                        {
+                                            <textarea id="pet-notes"
+                                                      value="@pet.Notes"
+                                                      @oninput="(e) => UpdatePetField(p => p.Notes = e.Value?.ToString() ?? string.Empty)"
+                                                      placeholder="Medication, care instructions, or anything important..."></textarea>
+                                        }
+                                        else
+                                        {
+                                            <p>@(string.IsNullOrWhiteSpace(pet.Notes) ? "No notes yet." : pet.Notes)</p>
+                                        }
                                     </div>
-                                    <button type="button"
-                                            class="button edit-button"
-                                            @onclick="() => editingPassport = !editingPassport">
-                                        @RenderIcon(editingPassport ? "check" : "edit")
-                                        @(editingPassport ? "Save Pet Details" : "Edit Pet Details")
-                                    </button>
+                                    <div class="pet-edit-actions">
+                                        <button type="button"
+                                                class="button edit-button @(editingPassport ? "save-pet-button" : "")"
+                                                @onclick="TogglePassportEdit">
+                                            @RenderIcon(editingPassport ? "check" : "edit")
+                                            @(editingPassport ? "Save Pet Details" : "Edit Pet Details")
+                                        </button>
+                                        @if (editingPassport)
+                                        {
+                                            <button type="button"
+                                                    class="button remove-pet-button"
+                                                    disabled="@(pets.Count <= 1)"
+                                                    @onclick="() => showRemovePetConfirm = true">
+                                                @RenderIcon("close")
+                                                Remove this pet
+                                            </button>
+                                        }
+                                    </div>
                                 </div>
                             </article>
                         </section>
-                        <aside class="right-column">
-                            @RenderCalendar()
-                            @RenderVaccineRecord()
+                        <aside class="right-column" id="health-record">
+                            @RenderVaccineRecord(healthRecords, true, null)
                         </aside>
+                        @if (showRemovePetConfirm)
+                        {
+                            @RenderConfirmationDialog(
+                                $"Remove {(string.IsNullOrWhiteSpace(pet.Name) ? "this pet" : pet.Name)}?",
+                                "This pet passport and its health records will be permanently removed from this account.",
+                                "Yes, remove pet",
+                                "Not yet",
+                                true,
+                                ConfirmRemoveCurrentPet,
+                                () => showRemovePetConfirm = false)
+                        }
                     </div>
                 }
                 else if (view == "supplies")
                 {
+                    var boughtCount = supplies.Count(i => GetSupplyStatus(i) == "bought");
                     <div class="feature-page">
                         <div class="feature-heading">
                             <h1>Supply Checklist</h1>
@@ -397,30 +570,65 @@ else
                                 <span class="note-tape"></span>
                                 <div class="note-title">
                                     <div>
-                                        <span>Today’s list</span>
-                                        <h2>@($"{petName}’s Supply List")</h2>
+                                        <span>Inventory</span>
+                                        <h2>Supply List</h2>
                                     </div>
                                     <span class="list-count">
-                                        @($"{items.Count(i => i.Checked)}/{items.Count}")
+                                        @($"{boughtCount}/{supplies.Count}")
                                     </span>
                                 </div>
                                 <div class="supply-list">
-                                    @foreach (var item in items)
+                                    @foreach (var item in supplies)
                                     {
-                                        <button type="button"
-                                                class="supply-item @(item.Checked ? "checked" : "")"
-                                                @onclick="() => ToggleSupply(item.Id)">
-                                            <span class="check-pill @item.Color">
-                                                @RenderIcon(item.Checked ? "check" : "plus")
+                                        var status = GetSupplyStatus(item);
+                                        var isMenuOpen = openSupplyStatusMenuId == item.Id;
+                                        <div class="supply-item @(status == "bought" ? "checked" : "") @(isMenuOpen ? "menu-open" : "") @(editingSupplies ? "editing" : "")">
+                                            <div class="status-menu">
+                                                <button type="button"
+                                                        class="status-dropdown @status"
+                                                        aria-expanded="@isMenuOpen"
+                                                        aria-label="@($"Status for {item.Name}: {status}")"
+                                                        @onclick="() => ToggleSupplyStatusMenu(item.Id)">
+                                                    <span>@(status == "low" ? "Running low" : status)</span>
+                                                    @RenderIcon("down", 14)
+                                                </button>
+                                                @if (isMenuOpen)
+                                                {
+                                                    <div class="status-options">
+                                                        @foreach (var opt in supplyStatuses)
+                                                        {
+                                                            <button type="button"
+                                                                    class="@opt"
+                                                                    @onclick="() => SetSupplyStatus(item.Id, opt)">
+                                                                @(opt == "low" ? "Running low" : opt)
+                                                            </button>
+                                                        }
+                                                    </div>
+                                                }
+                                            </div>
+                                            <span class="supply-copy">
+                                                @if (editingSupplies)
+                                                {
+                                                    <input id="@($"supply-{item.Id}")"
+                                                           value="@item.Name"
+                                                           aria-label="Item name"
+                                                           @oninput="(e) => RenameSupplyItem(item.Id, e.Value?.ToString() ?? string.Empty)" />
+                                                }
+                                                else
+                                                {
+                                                    <strong>@item.Name</strong>
+                                                }
                                             </span>
-                                            <span>
-                                                <strong>@item.Name</strong>
-                                                <small>@item.Note</small>
-                                            </span>
-                                            <span class="supply-status">
-                                                @(item.Checked ? "packed" : "to buy")
-                                            </span>
-                                        </button>
+                                            @if (editingSupplies)
+                                            {
+                                                <button type="button"
+                                                        class="button remove-supply-button"
+                                                        @onclick="() => RemoveSupplyItem(item.Id)">
+                                                    @RenderIcon("close", 15)
+                                                    Remove
+                                                </button>
+                                            }
+                                        </div>
                                     }
                                 </div>
                                 <div class="add-item-row">
@@ -429,7 +637,15 @@ else
                                            @onkeydown="HandleSupplyKeyDown"
                                            placeholder="Add a new supply..." />
                                     <button type="button" class="button" @onclick="AddSupplyItem">
-                                        @RenderIcon("plus") Add Item
+                                        Add
+                                    </button>
+                                </div>
+                                <div class="supply-toolbar">
+                                    <button type="button"
+                                            class="button outline-button edit-all-button"
+                                            @onclick="() => editingSupplies = !editingSupplies">
+                                        @RenderIcon(editingSupplies ? "check" : "edit", 16)
+                                        @(editingSupplies ? "Save all items" : "Edit items")
                                     </button>
                                 </div>
                             </section>
@@ -437,13 +653,9 @@ else
                                 <div class="basket-icon">
                                     @RenderIcon("bag", 42)
                                 </div>
-                                <h3>@($"{items.Count(i => !i.Checked)} items left")</h3>
+                                <h3>Supply List</h3>
                                 <div class="mini-progress">
-                                    <span style="@($"width: {(items.Count > 0 ? (items.Count(i => i.Checked) * 100.0 / items.Count) : 0):0.##}%;")"></span>
-                                </div>
-                                <div class="tip-card">
-                                    <strong>Allergy reminder</strong>
-                                    <p>Avoid products containing chicken.</p>
+                                    <span style="@($"width: {(supplies.Count > 0 ? (boughtCount * 100.0 / supplies.Count) : 0):0.##}%;")"></span>
                                 </div>
                             </aside>
                         </div>
@@ -451,64 +663,287 @@ else
                 }
                 else if (view == "directory")
                 {
-                    <div class="feature-page">
+                    var filteredPlaces = FilteredVenues;
+                    var placeReviews = selectedVenue is not null
+                        ? reviews.Where(r => string.Equals(r.Venue, selectedVenue.Name, StringComparison.OrdinalIgnoreCase)).ToList()
+                        : new List<PlaceReview>();
+
+                    <div class="feature-page @(IsAdmin ? "admin-directory" : "")">
                         <div class="directory-heading">
                             <div>
-                                <h1>Pet-friendly Places</h1>
+                                <span class="kicker">@(IsAdmin ? "Local place management" : "Around Mabini Campus")</span>
+                                <h1>@(IsAdmin ? "Admin Dashboard" : "Pet-friendly Places")</h1>
                             </div>
                             <div class="directory-search">
                                 @RenderIcon("search")
-                                <input placeholder="Search clinics, parks, cafés..." />
+                                <input @bind="directorySearchQuery"
+                                       @bind:event="oninput"
+                                       placeholder="Search place names..." />
                             </div>
                         </div>
+                        @if (IsAdmin)
+                        {
+                            <section class="admin-map-toolbar">
+                                <span class="paw-seal">
+                                    @RenderIcon("paw")
+                                </span>
+                                <div>
+                                    <strong>Map Place Manager</strong>
+                                    <p>Add, update, or remove the places shown to pet parents.</p>
+                                </div>
+                                <button type="button" class="button primary-cta" @onclick="() => OpenPlaceEditor(null)">
+                                    @RenderIcon("plus")
+                                    Add a place
+                                </button>
+                            </section>
+                        }
                         <div class="directory-layout">
                             <section class="venue-grid">
-                                @for (int i = 0; i < venues.Count; i++)
+                                @for (int i = 0; i < filteredPlaces.Count; i++)
                                 {
-                                    var venue = venues[i];
+                                    var venue = filteredPlaces[i];
+                                    var color = GetVenueColor(venue.Type);
+                                    var icon = GetVenueIcon(venue.Type);
                                     var indexLabel = $"0{i + 1}";
-                                    <article class="venue-card">
-                                        <div class="venue-illustration @venue.Color">
+                                    <article class="venue-card @(IsAdmin ? "admin-venue-card" : "")"
+                                             role="@(IsAdmin ? null : "button")"
+                                             tabindex="@(IsAdmin ? null : 0)"
+                                             @onclick="() => { if (!IsAdmin) selectedVenue = venue; }">
+                                        <div class="venue-illustration @color @(!string.IsNullOrWhiteSpace(venue.Photo) ? "has-photo" : "")">
+                                            @if (!string.IsNullOrWhiteSpace(venue.Photo))
+                                            {
+                                                <img class="venue-photo" src="@venue.Photo" alt="@($"{venue.Name} place")" />
+                                            }
+                                            else
+                                            {
+                                                @RenderIcon(icon, 46)
+                                            }
                                             <span class="venue-number">@indexLabel</span>
-                                            @RenderIcon(venue.Icon, 46)
                                             <span class="doodle-dots">· · ·</span>
                                         </div>
                                         <div class="venue-body">
                                             <div class="venue-meta">
                                                 <span>@venue.Type</span>
-                                                <span>@venue.Distance</span>
                                             </div>
                                             <h3>@venue.Name</h3>
                                             <p>@venue.Info</p>
-                                            <div>
-                                                <span class="status @(venue.Status == "24/7 Open" ? "completed" : "upcoming")">
-                                                    @venue.Status
-                                                </span>
-                                                <button type="button" class="button circle-button">
-                                                    @RenderIcon("location")
-                                                </button>
-                                            </div>
+                                            @if (!string.IsNullOrWhiteSpace(venue.Address))
+                                            {
+                                                <small class="venue-address">@venue.Address</small>
+                                            }
+                                            @if (IsAdmin)
+                                            {
+                                                <div class="venue-admin-actions" @onclick:stopPropagation="true">
+                                                    <button type="button"
+                                                            class="button pin-place-button"
+                                                            @onclick="() => StartPinningVenue(venue.Id)">
+                                                        @RenderIcon("location", 16)
+                                                        @(venue.Pin is not null ? "Re-pin" : "Pin on map")
+                                                    </button>
+                                                    <button type="button"
+                                                            class="button edit-place-button"
+                                                            @onclick="() => OpenPlaceEditor(venue)">
+                                                        @RenderIcon("edit", 16)
+                                                        Edit
+                                                    </button>
+                                                    <button type="button"
+                                                            class="button delete-place-button"
+                                                            @onclick="() => venuePendingDelete = venue">
+                                                        @RenderIcon("close", 16)
+                                                        Delete
+                                                    </button>
+                                                </div>
+                                            }
                                         </div>
                                     </article>
                                 }
+                                @if (filteredPlaces.Count == 0)
+                                {
+                                    <p class="empty-places">No places match your search yet.</p>
+                                }
                             </section>
-                            <aside class="map-card">
-                                <div class="map-lines"></div>
-                                <span class="map-pin pin-one">
-                                    @RenderIcon("paw")
-                                </span>
-                                <span class="map-pin pin-two">
-                                    @RenderIcon("heart")
-                                </span>
-                                <span class="map-pin pin-three">
-                                    @RenderIcon("location")
-                                </span>
+
+                            @if (mapExpanded)
+                            {
+                                <div class="map-expanded-backdrop"
+                                     aria-hidden="true"
+                                     @onclick="() => ToggleMapExpanded(false)"></div>
+                            }
+
+                            <aside id="campus-map"
+                                   class="map-card @(pinningVenueId is not null ? "pinning" : "") @(mapExpanded ? "expanded" : "")"
+                                   role="@(mapExpanded ? "dialog" : null)"
+                                   aria-modal="@(mapExpanded ? "true" : null)"
+                                   aria-label="Interactive map around PUP Mabini Campus">
+                                <div id="petkoyan-leaflet-map" class="leaflet-map"></div>
+                                @if (pinningVenueId is not null)
+                                {
+                                    <div class="map-pin-instruction" @onclick:stopPropagation="true">
+                                        @RenderIcon("location", 18)
+                                        Click the map to pin this place
+                                        <button type="button" class="button" @onclick="() => pinningVenueId = null">
+                                            Cancel
+                                        </button>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="map-view-control" @onclick:stopPropagation="true">
+                                        <button type="button" class="button" @onclick="() => ToggleMapExpanded(!mapExpanded)">
+                                            @RenderIcon(mapExpanded ? "close" : "maximize", 16)
+                                            @(mapExpanded ? "Close view" : "Full view")
+                                        </button>
+                                    </div>
+                                }
                                 <div class="map-label">
-                                    <strong>Makati</strong>
-                                    <span>4 places nearby</span>
+                                    <strong>PUP Mabini Campus</strong>
+                                    <span>H2X6+JJQ, University Ave, Santa Mesa · 2 km campus guide</span>
                                 </div>
                             </aside>
                         </div>
+
+                        @if (IsAdmin && showPlaceEditor)
+                        {
+                            <div class="confirmation-overlay" role="presentation">
+                                <section class="place-dialog admin-place-dialog"
+                                         role="dialog"
+                                         aria-modal="true"
+                                         aria-labelledby="place-editor-title">
+                                    <button type="button" class="button place-dialog-close" @onclick="ClosePlaceEditor">
+                                        @RenderIcon("close")
+                                    </button>
+                                    <span class="kicker">Admin place editor</span>
+                                    <h2 id="place-editor-title">@(editingVenue is not null ? "Edit this place" : "Add a new place")</h2>
+                                    <form class="admin-place-form" @onsubmit="SavePlaceEditor" @onsubmit:preventDefault>
+                                        <label>
+                                            Place name
+                                            <input @bind="placeForm.Name" @bind:event="oninput" required />
+                                        </label>
+                                        <label>
+                                            Address
+                                            <input value="@placeForm.Address"
+                                                   placeholder="Type an address and the pin is placed automatically"
+                                                   @oninput="HandleAddressInput"
+                                                   @onkeydown="HandleAddressKeyDown" />
+                                            @if (!string.IsNullOrWhiteSpace(addressLookupMessage))
+                                            {
+                                                <small class="category-color-note">@addressLookupMessage</small>
+                                            }
+                                        </label>
+                                        <label>
+                                            Place type
+                                            <select @bind="placeForm.Type">
+                                                <option value="Clinic">Clinic</option>
+                                                <option value="Park">Park</option>
+                                                <option value="Cafe">Cafe</option>
+                                                <option value="Others">Others</option>
+                                            </select>
+                                            <small class="category-color-note">Card and pin color: @GetVenueColor(placeForm.Type)</small>
+                                        </label>
+                                        <label class="venue-photo-upload">
+                                            Place picture
+                                            @if (!string.IsNullOrWhiteSpace(placeForm.Photo))
+                                            {
+                                                <img src="@placeForm.Photo" alt="Place upload preview" />
+                                            }
+                                            else
+                                            {
+                                                <span>
+                                                    @RenderIcon("plus")
+                                                    Choose a photo
+                                                </span>
+                                            }
+                                            <InputFile accept="image/*" OnChange="UploadVenuePhoto" />
+                                        </label>
+                                        <label>
+                                            Details
+                                            <textarea @bind="placeForm.Info"
+                                                      @bind:event="oninput"
+                                                      placeholder="Hours, amenities, or visit notes"></textarea>
+                                        </label>
+                                        <button type="submit" class="button primary-cta">
+                                            @RenderIcon("check")
+                                            @(editingVenue is not null ? "Save place changes" : "Save & pin on map")
+                                        </button>
+                                    </form>
+                                </section>
+                            </div>
+                        }
+
+                        @if (venuePendingDelete is not null)
+                        {
+                            @RenderConfirmationDialog(
+                                $"Delete {venuePendingDelete.Name}?",
+                                "This place and its local reviews will be removed from the map dashboard.",
+                                "Yes, delete place",
+                                "Not yet",
+                                true,
+                                ConfirmDeleteVenue,
+                                () => venuePendingDelete = null)
+                        }
+
+                        @if (selectedVenue is not null && !IsAdmin)
+                        {
+                            <div class="confirmation-overlay" role="presentation">
+                                <section class="place-dialog"
+                                         role="dialog"
+                                         aria-modal="true"
+                                         aria-labelledby="place-dialog-title">
+                                    <button type="button" class="button place-dialog-close" @onclick="() => selectedVenue = null">
+                                        @RenderIcon("close")
+                                    </button>
+                                    <span class="kicker">@selectedVenue.Type</span>
+                                    <h2 id="place-dialog-title">@selectedVenue.Name</h2>
+                                    <p>@selectedVenue.Info</p>
+                                    <div class="review-list">
+                                        @if (placeReviews.Count > 0)
+                                        {
+                                            @foreach (var rev in placeReviews)
+                                            {
+                                                <article>
+                                                    <strong>@($"@{rev.User}")</strong>
+                                                    <span>@(new string('★', Math.Clamp(rev.Rating, 0, 5)) + new string('☆', Math.Clamp(5 - rev.Rating, 0, 5)))</span>
+                                                    @if (!string.IsNullOrWhiteSpace(rev.Comment))
+                                                    {
+                                                        <p>@rev.Comment</p>
+                                                    }
+                                                </article>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <p class="empty-reviews">Be the first pet parent to review this place.</p>
+                                        }
+                                    </div>
+                                    <div class="review-form">
+                                        <fieldset class="star-picker">
+                                            <legend>Your rating</legend>
+                                            <div>
+                                                @for (int star = 1; star <= 5; star++)
+                                                {
+                                                    var s = star;
+                                                    <button type="button"
+                                                            class="@(s <= reviewRating ? "selected" : "")"
+                                                            aria-label="@($"{s} star{(s == 1 ? "" : "s")}")"
+                                                            @onclick="() => reviewRating = s">
+                                                        ★
+                                                    </button>
+                                                }
+                                            </div>
+                                        </fieldset>
+                                        <label>
+                                            Leave a comment
+                                            <textarea @bind="reviewComment"
+                                                      @bind:event="oninput"
+                                                      placeholder="Share what other pet parents should know..."></textarea>
+                                        </label>
+                                        <button type="button" class="button primary-cta" @onclick="PostVenueReview">
+                                            Post review
+                                        </button>
+                                    </div>
+                                </section>
+                            </div>
+                        }
                     </div>
                 }
                 else if (view == "account")
@@ -528,98 +963,758 @@ else
                             </div>
                             <div class="account-fields">
                                 <span class="kicker">Pet parent information</span>
-                                <h2>@owner</h2>
+                                <h2>@draftOwner</h2>
                                 <label class="field">
                                     <span>Owner name</span>
                                     <span class="input-wrap">
                                         @RenderIcon("user")
-                                        <input @bind="owner" @bind:event="oninput" />
+                                        <input @bind="draftOwner" @bind:event="oninput" />
                                     </span>
                                 </label>
                                 <label class="field">
                                     <span>Username</span>
                                     <span class="input-wrap">
                                         @RenderIcon("paw")
-                                        <input @bind="username" @bind:event="oninput" />
+                                        <input @bind="draftUsername" @bind:event="oninput" />
                                     </span>
                                 </label>
                                 <label class="field">
                                     <span>Email address</span>
                                     <span class="input-wrap">
                                         @RenderIcon("mail")
-                                        <input @bind="email" @bind:event="oninput" type="email" />
+                                        <input @bind="draftEmail" @bind:event="oninput" type="email" />
                                     </span>
                                 </label>
-                                <button type="button" class="button primary-cta">
-                                    @RenderIcon("check") Save account
+                                <button type="button" class="button primary-cta" @onclick='() => accountDialog = "save"'>
+                                    Save Changes
+                                </button>
+                                <div class="password-panel">
+                                    <span class="kicker">Security</span>
+                                    <h3>Change Password</h3>
+                                    <label class="field">
+                                        <span>Current password</span>
+                                        <span class="input-wrap">
+                                            @RenderIcon("lock")
+                                            <input type="password" @bind="currentPasswordInput" @bind:event="oninput" />
+                                        </span>
+                                    </label>
+                                    <label class="field">
+                                        <span>New password</span>
+                                        <span class="input-wrap">
+                                            @RenderIcon("lock")
+                                            <input type="password" minlength="8" @bind="newPasswordInput" @bind:event="oninput" />
+                                        </span>
+                                    </label>
+                                    @if (!string.IsNullOrWhiteSpace(passwordMessage))
+                                    {
+                                        <p class="form-message">@passwordMessage</p>
+                                    }
+                                    <button type="button" class="button primary-cta password-button" @onclick="ValidatePasswordUpdate">
+                                        Update password
+                                    </button>
+                                </div>
+                                <button type="button" class="button account-logout" @onclick='() => accountDialog = "logout"'>
+                                    Log Out
                                 </button>
                             </div>
                         </section>
+                        @if (accountDialog == "save")
+                        {
+                            @RenderConfirmationDialog(
+                                "Save these changes?",
+                                "Your updated pet parent information will replace the details currently saved on this device.",
+                                "Yes, save changes",
+                                "Not yet",
+                                false,
+                                ConfirmSaveAccountChanges,
+                                () => accountDialog = null)
+                        }
+                        else if (accountDialog == "password")
+                        {
+                            @RenderConfirmationDialog(
+                                "Update your password?",
+                                "Your new password will be used the next time you log in on this device.",
+                                "Yes, update it",
+                                "Not yet",
+                                false,
+                                ConfirmUpdatePassword,
+                                () => accountDialog = null)
+                        }
+                        else if (accountDialog == "logout")
+                        {
+                            @RenderConfirmationDialog(
+                                "Log out of PetKoYan?",
+                                "You’ll return to the opening page. Your pet journal will stay saved on this device.",
+                                "Yes, log out",
+                                "Not yet",
+                                true,
+                                HandleLogout,
+                                () => accountDialog = null)
+                        }
                     </div>
                 }
             </div>
         </section>
+        @if (showLogoutConfirm)
+        {
+            @RenderConfirmationDialog(
+                "Log out of PetKoYan?",
+                "You’ll return to the opening page. Everything in your pet journal will stay saved on this device.",
+                "Yes, log out",
+                "Not yet",
+                true,
+                HandleLogout,
+                () => showLogoutConfirm = false)
+        }
     </main>
 }
 
 @code {
+    private const string UploadPlaceholder = "/assets/upload-placeholder.png";
+    private const string AdminSecretCode = "PetKoYarn";
+
+    private readonly JsonSerializerOptions jsonOpts = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        WriteIndented = false
+    };
+
     private string screen = "cover";
     private string view = "dashboard";
     private string authTab = "login";
     private int progress = 0;
 
-    private string authUsername = "mika.pets";
-    private string username = "mika.pets";
-    private string owner = "Mika Santos";
-    private string email = "mika@petmail.ph";
-    private string password = "petkoyan";
-    private string petName = "Mochi";
-    private string petPhoto = "/assets/default-pet.svg";
-    private string ownerPhoto = "/assets/default-owner.svg";
-    private string searchQuery = "";
-    private string newItem = "";
+    // Auth state
+    private string authOwner = "";
+    private string authUsername = "";
+    private string authEmail = "";
+    private string authPassword = "";
+    private bool isAdminLogin = false;
+    private string adminCodeInput = "";
+    private string authMessage = "";
+
+    // Account & user state
+    private UserAccount currentAccount = new();
+    private List<UserAccount> users = new();
+    private string username = "";
+    private string owner = "";
+    private string email = "";
+    private string ownerPhoto = UploadPlaceholder;
+
+    // Account edit drafts
+    private string draftOwner = "";
+    private string draftUsername = "";
+    private string draftEmail = "";
+    private string currentPasswordInput = "";
+    private string newPasswordInput = "";
+    private string passwordMessage = "";
+    private string? accountDialog = null;
+    private bool showLogoutConfirm = false;
+
+    // Multi-pet passport state
+    private List<PetPassportEntry> pets = new();
+    private int activePetIndex = 0;
+    private int dashboardPetIndex = 0;
+    private string dashboardFlipState = "idle";
+    private string passportFlipState = "idle";
     private bool editingPassport = false;
+    private bool showRemovePetConfirm = false;
 
+    // Health records state
+    private bool editingHealthRecords = false;
+    private HealthRecord? recordPendingDelete = null;
+
+    // Supply list state
+    private List<SupplyItem> supplies = new();
+    private string newItem = "";
+    private bool editingSupplies = false;
+    private long? openSupplyStatusMenuId = null;
+    private readonly string[] supplyStatuses = { "needed", "bought", "low" };
+
+    // Map / directory state
+    private List<PlaceVenue> venues = new();
+    private List<PlaceReview> reviews = new();
+    private string directorySearchQuery = "";
+    private PlaceVenue? selectedVenue = null;
+    private int reviewRating = 0;
+    private string reviewComment = "";
+    private bool showPlaceEditor = false;
+    private PlaceVenue? editingVenue = null;
+    private PlaceVenue placeForm = CreateDefaultPlaceForm();
+    private long? pinningVenueId = null;
+    private bool mapExpanded = false;
+    private PlaceVenue? venuePendingDelete = null;
+    private string addressLookupMessage = "";
+    private System.Threading.CancellationTokenSource? addressGeocodeCts;
+
+    // Search
+    private string searchQuery = "";
+
+    // Timers & interop
     private System.Threading.Timer? loadingTimer;
+    private DotNetObjectReference<Home>? dotNetRef;
+    private Dictionary<string, string> rawStorage = new();
 
-    private sealed class SupplyItem
+    private bool IsAdmin => string.Equals(currentAccount.Role, "admin", StringComparison.OrdinalIgnoreCase);
+
+    private PetPassportEntry ActivePetEntry
     {
-        public int Id { get; set; }
-        public string Name { get; set; } = "";
-        public string Note { get; set; } = "";
-        public bool Checked { get; set; }
-        public string Color { get; set; } = "coral";
+        get
+        {
+            if (pets.Count == 0)
+            {
+                pets.Add(CreateDefaultPetEntry(owner));
+            }
+            activePetIndex = Math.Clamp(activePetIndex, 0, pets.Count - 1);
+            return pets[activePetIndex];
+        }
     }
 
-    private sealed record NavItem(string Id, string Label, string Icon);
-    private sealed record VenueItem(string Type, string Name, string Distance, string Info, string Status, string Icon, string Color);
+    private List<PlaceVenue> FilteredVenues =>
+        string.IsNullOrWhiteSpace(directorySearchQuery)
+            ? venues
+            : venues.Where(v => v.Name.Contains(directorySearchQuery.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
 
-    private readonly List<NavItem> navItems = new()
+    private sealed record NavItem(string Id, string Label, string Icon);
+    private sealed record SearchResultItem(string Id, string Title, string Detail, int PetIndex);
+
+    private readonly List<NavItem> userNavItems = new()
     {
-        new("dashboard", "Dashboard", "heart"),
+        new("dashboard", "Home", "heart"),
         new("passport", "Pet Passport", "passport"),
         new("supplies", "Supply List", "bag"),
-        new("directory", "Directory", "location"),
+        new("directory", "Map", "location"),
         new("account", "Account", "user"),
     };
 
-    private readonly List<SupplyItem> items = new()
+    private readonly List<NavItem> adminNavItems = new()
     {
-        new() { Id = 1, Name = "Salmon kibble", Note = "2 kg bag · low stock", Checked = false, Color = "coral" },
-        new() { Id = 2, Name = "Dental chews", Note = "Chicken-free, please", Checked = true, Color = "sage" },
-        new() { Id = 3, Name = "Poop bags", Note = "Lavender · 4 rolls", Checked = false, Color = "teal" },
-        new() { Id = 4, Name = "Paw balm", Note = "For tiny dry toe beans", Checked = true, Color = "yellow" },
-    };
-
-    private readonly List<VenueItem> venues = new()
-    {
-        new("Emergency Vet", "PawCare Animal Clinic", "0.8 km", "Open all day · Walk-ins welcome", "24/7 Open", "heart", "sage"),
-        new("Pet-friendly Café", "Barkada Brew", "1.2 km", "Outdoor seating · Water bowls", "Pet-Friendly", "paw", "yellow"),
-        new("Grooming Salon", "Fluff & Fold", "2.4 km", "Open until 7 PM · Booking required", "Open Today", "edit", "coral"),
-        new("Weekend Park", "Ayala Triangle Gardens", "3.1 km", "Leash required · Wide green lawn", "Pet-Friendly", "location", "teal"),
+        new("directory", "Map Manager", "location"),
     };
 
     private readonly string[] calendarDays = { "S", "M", "T", "W", "T", "F", "S" };
+
+    public sealed class UserAccount
+    {
+        public string Id { get; set; } = "";
+        public string Owner { get; set; } = "";
+        public string Username { get; set; } = "";
+        public string Email { get; set; } = "";
+        public string Password { get; set; } = "";
+        public string Role { get; set; } = "";
+    }
+
+    public sealed class PetDetails
+    {
+        public string Name { get; set; } = "";
+        public string PetParent { get; set; } = "";
+        public string Birthday { get; set; } = "";
+        public string Breed { get; set; } = "";
+        public string AnimalType { get; set; } = "";
+        public string Allergies { get; set; } = "";
+        public string CurrentWeight { get; set; } = "";
+        public string Notes { get; set; } = "";
+    }
+
+    public sealed class HealthRecord
+    {
+        public long Id { get; set; }
+        public string Name { get; set; } = "";
+        public string Date { get; set; } = "";
+        public string Provider { get; set; } = "";
+        public string Status { get; set; } = "Upcoming";
+    }
+
+    public sealed class PetPassportEntry
+    {
+        public long Id { get; set; }
+        public PetDetails Pet { get; set; } = new();
+        public string Photo { get; set; } = UploadPlaceholder;
+        public List<HealthRecord> HealthRecords { get; set; } = new();
+    }
+
+    public sealed class SupplyItem
+    {
+        public long Id { get; set; }
+        public string Name { get; set; } = "";
+        public bool Checked { get; set; }
+        public string Color { get; set; } = "coral";
+        public string? Status { get; set; }
+    }
+
+    public sealed class MapPin
+    {
+        public double Lat { get; set; }
+        public double Lng { get; set; }
+    }
+
+    public sealed class PlaceVenue
+    {
+        public long Id { get; set; }
+        public string Type { get; set; } = "Clinic";
+        public string Name { get; set; } = "";
+        public string Info { get; set; } = "";
+        public string Photo { get; set; } = "";
+        public string Address { get; set; } = "";
+        public MapPin? Pin { get; set; }
+    }
+
+    public sealed class PlaceReview
+    {
+        public long Id { get; set; }
+        public string Venue { get; set; } = "";
+        public string User { get; set; } = "";
+        public int Rating { get; set; }
+        public string Comment { get; set; } = "";
+    }
+
+    private sealed class NominatimResult
+    {
+        [JsonPropertyName("lat")]
+        public string Lat { get; set; } = "";
+
+        [JsonPropertyName("lon")]
+        public string Lon { get; set; } = "";
+
+        [JsonPropertyName("display_name")]
+        public string DisplayName { get; set; } = "";
+    }
+
+    protected override void OnInitialized()
+    {
+        LoadStorageFromFile();
+        InitializeStateFromStorage();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            dotNetRef = DotNetObjectReference.Create(this);
+        }
+
+        if (screen == "app" && view == "directory")
+        {
+            try
+            {
+                await JS.InvokeVoidAsync(
+                    "petKoYanMap.updateMap",
+                    "petkoyan-leaflet-map",
+                    venues,
+                    IsAdmin,
+                    pinningVenueId is not null,
+                    mapExpanded,
+                    dotNetRef);
+            }
+            catch
+            {
+                // Ignore JS errors if circuit is disconnecting
+            }
+        }
+        else
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("petKoYanMap.destroyMap");
+            }
+            catch { }
+        }
+    }
+
+    private void LoadStorageFromFile()
+    {
+        var path = Path.Combine(Env.ContentRootPath, "data.json");
+        if (!File.Exists(path))
+        {
+            rawStorage = new Dictionary<string, string>();
+            return;
+        }
+
+        try
+        {
+            var data = JsonSerializer.Deserialize<AppData>(File.ReadAllText(path), jsonOpts);
+            rawStorage = data?.RawStorage ?? new Dictionary<string, string>();
+        }
+        catch
+        {
+            rawStorage = new Dictionary<string, string>();
+        }
+    }
+
+    private void SaveStorageToFile(Dictionary<string, string>? changedKeys = null)
+    {
+        var path = Path.Combine(Env.ContentRootPath, "data.json");
+        try
+        {
+            var appData = new AppData { RawStorage = rawStorage };
+            File.WriteAllText(path, JsonSerializer.Serialize(appData, new JsonSerializerOptions
+            {
+                PropertyNameCaseInsensitive = true,
+                WriteIndented = true
+            }));
+        }
+        catch { }
+
+        if (changedKeys is not null && changedKeys.Count > 0)
+        {
+            _ = InvokeAsync(async () =>
+            {
+                try
+                {
+                    await JS.InvokeVoidAsync("petKoYanMap.setLocalStorageItems", changedKeys);
+                }
+                catch { }
+            });
+        }
+    }
+
+    private void SetStorageValue(string key, string value, Dictionary<string, string>? batch = null)
+    {
+        rawStorage[key] = value;
+        if (batch is not null)
+        {
+            batch[key] = value;
+        }
+        else
+        {
+            SaveStorageToFile(new Dictionary<string, string> { [key] = value });
+        }
+    }
+
+    private static string GetAccountId(UserAccount acc)
+    {
+        if (!string.IsNullOrWhiteSpace(acc.Id)) return acc.Id;
+        var key = !string.IsNullOrWhiteSpace(acc.Email) ? acc.Email : acc.Username;
+        return $"legacy-{key.Trim().ToLowerInvariant()}";
+    }
+
+    private static string NormalizePhoto(string? photo)
+    {
+        if (string.IsNullOrWhiteSpace(photo) ||
+            photo == "/assets/default-pet.svg" ||
+            photo == "/assets/default-owner.svg")
+        {
+            return UploadPlaceholder;
+        }
+        return photo;
+    }
+
+    private static List<HealthRecord> CreateDefaultHealthRecords() => new()
+    {
+        new HealthRecord
+        {
+            Id = 1,
+            Name = "Anti-Rabies",
+            Date = "",
+            Provider = "",
+            Status = "Completed"
+        }
+    };
+
+    private static PetPassportEntry CreateDefaultPetEntry(string parentName) => new()
+    {
+        Id = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+        Pet = new PetDetails { PetParent = parentName },
+        Photo = UploadPlaceholder,
+        HealthRecords = CreateDefaultHealthRecords()
+    };
+
+    private static List<SupplyItem> CreateDefaultSupplies() => new()
+    {
+        new() { Id = 1, Name = "Pet food", Checked = false, Color = "coral" },
+        new() { Id = 2, Name = "Water bowl", Checked = false, Color = "sage" },
+        new() { Id = 3, Name = "Collar and leash", Checked = false, Color = "teal" },
+        new() { Id = 4, Name = "Pet shampoo", Checked = false, Color = "yellow" },
+    };
+
+    private static List<PlaceVenue> CreateDefaultVenues() => new()
+    {
+        new()
+        {
+            Id = 1,
+            Type = "Clinic",
+            Name = "Vets in Practice Animal Hospital",
+            Info = "Open all day · Walk-ins welcome",
+            Photo = "",
+            Pin = new MapPin { Lat = 14.6032, Lng = 121.0056 }
+        },
+        new()
+        {
+            Id = 2,
+            Type = "Cafe",
+            Name = "Barkada Brew",
+            Info = "Outdoor seating · Water bowls",
+            Photo = "",
+            Pin = new MapPin { Lat = 14.6021, Lng = 121.0178 }
+        },
+        new()
+        {
+            Id = 3,
+            Type = "Others",
+            Name = "Grooming salons near PUP",
+            Info = "Open until 7 PM · Booking required",
+            Photo = "",
+            Pin = new MapPin { Lat = 14.5925, Lng = 121.0020 }
+        },
+        new()
+        {
+            Id = 4,
+            Type = "Park",
+            Name = "PUP Linear Park",
+            Info = "Leash required · Wide green lawn",
+            Photo = "",
+            Pin = new MapPin { Lat = 14.5930, Lng = 121.0204 }
+        },
+    };
+
+    private static PlaceVenue CreateDefaultPlaceForm() => new()
+    {
+        Type = "Clinic",
+        Name = "",
+        Info = "",
+        Photo = "",
+        Address = "",
+        Pin = null
+    };
+
+    private static string NormalizePlaceType(string? rawType)
+    {
+        if (rawType is "Clinic" or "Park" or "Cafe" or "Others")
+            return rawType;
+
+        var lower = (rawType ?? "").ToLowerInvariant();
+        if (lower.Contains("clinic") || lower.Contains("vet") || lower.Contains("hospital"))
+            return "Clinic";
+        if (lower.Contains("park"))
+            return "Park";
+        if (lower.Contains("café") || lower.Contains("cafe"))
+            return "Cafe";
+        return "Others";
+    }
+
+    private void InitializeStateFromStorage()
+    {
+        // Load users
+        users = new List<UserAccount>();
+        if (rawStorage.TryGetValue("petkoyan-users", out var usersJson) && !string.IsNullOrWhiteSpace(usersJson))
+        {
+            try
+            {
+                var parsed = JsonSerializer.Deserialize<List<UserAccount>>(usersJson, jsonOpts);
+                if (parsed is not null)
+                {
+                    foreach (var u in parsed)
+                    {
+                        u.Id = GetAccountId(u);
+                    }
+                    users = parsed;
+                }
+            }
+            catch { }
+        }
+
+        // Load saved current account
+        if (rawStorage.TryGetValue("petkoyan-account", out var accJson) && !string.IsNullOrWhiteSpace(accJson))
+        {
+            try
+            {
+                var parsedAcc = JsonSerializer.Deserialize<UserAccount>(accJson, jsonOpts);
+                if (parsedAcc is not null)
+                {
+                    parsedAcc.Id = GetAccountId(parsedAcc);
+                    currentAccount = parsedAcc;
+                    if (users.Count == 0 && !string.IsNullOrWhiteSpace(parsedAcc.Username))
+                    {
+                        users.Add(parsedAcc);
+                    }
+                }
+            }
+            catch { }
+        }
+
+        // Load places
+        venues = CreateDefaultVenues();
+        if (rawStorage.TryGetValue("petkoyan-places", out var placesJson) && !string.IsNullOrWhiteSpace(placesJson))
+        {
+            try
+            {
+                var parsedPlaces = JsonSerializer.Deserialize<List<PlaceVenue>>(placesJson, jsonOpts);
+                if (parsedPlaces is not null && parsedPlaces.Count > 0)
+                {
+                    foreach (var p in parsedPlaces)
+                    {
+                        p.Type = NormalizePlaceType(p.Type);
+                    }
+                    venues = parsedPlaces;
+                }
+            }
+            catch { }
+        }
+
+        // Load reviews
+        reviews = new List<PlaceReview>();
+        if (rawStorage.TryGetValue("petkoyan-place-reviews", out var reviewsJson) && !string.IsNullOrWhiteSpace(reviewsJson))
+        {
+            try
+            {
+                var parsedReviews = JsonSerializer.Deserialize<List<PlaceReview>>(reviewsJson, jsonOpts);
+                if (parsedReviews is not null)
+                {
+                    reviews = parsedReviews;
+                }
+            }
+            catch { }
+        }
+    }
+
+    private void LoadAccountWorkspace(UserAccount account)
+    {
+        currentAccount = account;
+        currentAccount.Id = GetAccountId(account);
+
+        username = account.Username;
+        owner = account.Owner;
+        email = account.Email;
+
+        draftOwner = owner;
+        draftUsername = username;
+        draftEmail = email;
+        currentPasswordInput = "";
+        newPasswordInput = "";
+        passwordMessage = "";
+        accountDialog = null;
+
+        var accId = currentAccount.Id;
+        string ScopedKey(string suffix) => $"petkoyan-{accId}-{suffix}";
+
+        const string legacyOwnerKey = "petkoyan-legacy-data-owner";
+        rawStorage.TryGetValue(legacyOwnerKey, out var legacyOwner);
+        bool isLegacyOwner = string.IsNullOrWhiteSpace(legacyOwner) || legacyOwner == accId;
+        if (string.IsNullOrWhiteSpace(legacyOwner))
+        {
+            SetStorageValue(legacyOwnerKey, accId);
+        }
+
+        // Load pets
+        pets = new List<PetPassportEntry>();
+        if (rawStorage.TryGetValue(ScopedKey("pets"), out var petsJson) && !string.IsNullOrWhiteSpace(petsJson))
+        {
+            try
+            {
+                var parsedPets = JsonSerializer.Deserialize<List<PetPassportEntry>>(petsJson, jsonOpts);
+                if (parsedPets is not null && parsedPets.Count > 0)
+                {
+                    foreach (var entry in parsedPets)
+                    {
+                        entry.Photo = NormalizePhoto(entry.Photo);
+                        entry.Pet ??= new PetDetails();
+                        if (string.IsNullOrWhiteSpace(entry.Pet.PetParent))
+                        {
+                            entry.Pet.PetParent = owner;
+                        }
+                        entry.HealthRecords ??= CreateDefaultHealthRecords();
+                    }
+                    pets = parsedPets;
+                }
+            }
+            catch { }
+        }
+
+        if (pets.Count == 0)
+        {
+            pets.Add(CreateDefaultPetEntry(owner));
+        }
+
+        // Ensure anti-rabies restored v1
+        var antiRabiesKey = ScopedKey("antirabies-restored-v1");
+        if (!rawStorage.ContainsKey(antiRabiesKey))
+        {
+            var firstPet = pets[0];
+            if (!firstPet.HealthRecords.Any(r => string.Equals(r.Name, "Anti-Rabies", StringComparison.OrdinalIgnoreCase)))
+            {
+                firstPet.HealthRecords.Insert(0, CreateDefaultHealthRecords()[0]);
+            }
+            SetStorageValue(antiRabiesKey, "true");
+        }
+
+        // Load owner photo
+        if (rawStorage.TryGetValue(ScopedKey("owner-photo"), out var savedOwnerPhoto) && !string.IsNullOrWhiteSpace(savedOwnerPhoto))
+        {
+            ownerPhoto = NormalizePhoto(savedOwnerPhoto);
+        }
+        else
+        {
+            ownerPhoto = UploadPlaceholder;
+        }
+
+        // Load supplies
+        supplies = CreateDefaultSupplies();
+        if (rawStorage.TryGetValue(ScopedKey("supplies"), out var suppliesJson) && !string.IsNullOrWhiteSpace(suppliesJson))
+        {
+            try
+            {
+                var parsedSupplies = JsonSerializer.Deserialize<List<SupplyItem>>(suppliesJson, jsonOpts);
+                if (parsedSupplies is not null && parsedSupplies.Count > 0)
+                {
+                    supplies = parsedSupplies;
+                }
+            }
+            catch { }
+        }
+
+        activePetIndex = 0;
+        dashboardPetIndex = 0;
+        editingPassport = false;
+        editingHealthRecords = false;
+        editingSupplies = false;
+        view = IsAdmin ? "directory" : "dashboard";
+
+        PersistAccountWorkspace();
+    }
+
+    private void PersistAccountWorkspace()
+    {
+        if (string.IsNullOrWhiteSpace(currentAccount.Id)) return;
+
+        var accId = currentAccount.Id;
+        string ScopedKey(string suffix) => $"petkoyan-{accId}-{suffix}";
+        var batch = new Dictionary<string, string>();
+
+        SetStorageValue(ScopedKey("pets"), JsonSerializer.Serialize(pets, jsonOpts), batch);
+        SetStorageValue(ScopedKey("supplies"), JsonSerializer.Serialize(supplies, jsonOpts), batch);
+        SetStorageValue(ScopedKey("owner-photo"), ownerPhoto, batch);
+
+        currentAccount.Owner = owner;
+        currentAccount.Username = username;
+        currentAccount.Email = email;
+
+        SetStorageValue("petkoyan-account", JsonSerializer.Serialize(currentAccount, jsonOpts), batch);
+
+        if (!IsAdmin)
+        {
+            var existingIdx = users.FindIndex(u => GetAccountId(u) == accId);
+            if (existingIdx >= 0)
+            {
+                users[existingIdx] = currentAccount;
+            }
+            else
+            {
+                users.Add(currentAccount);
+            }
+            SetStorageValue("petkoyan-users", JsonSerializer.Serialize(users, jsonOpts), batch);
+        }
+
+        SaveStorageToFile(batch);
+    }
+
+    private void PersistPlacesAndReviews()
+    {
+        var batch = new Dictionary<string, string>();
+        SetStorageValue("petkoyan-places", JsonSerializer.Serialize(venues, jsonOpts), batch);
+        SetStorageValue("petkoyan-place-reviews", JsonSerializer.Serialize(reviews, jsonOpts), batch);
+        SaveStorageToFile(batch);
+    }
 
     private void StartLoading()
     {
@@ -648,46 +1743,353 @@ else
         });
     }
 
+    private void SwitchAuthTab(string tab)
+    {
+        authTab = tab;
+        isAdminLogin = false;
+        authOwner = "";
+        authUsername = "";
+        authEmail = "";
+        authPassword = "";
+        adminCodeInput = "";
+        authMessage = "";
+    }
+
+    private void HandleForgotPassword()
+    {
+        authMessage = !string.IsNullOrWhiteSpace(authEmail)
+            ? $"Password reset instructions were sent to {authEmail}."
+            : "Enter your email address first.";
+    }
+
     private void HandleAuthSubmit()
     {
-        if (!string.IsNullOrWhiteSpace(authUsername))
+        authMessage = "";
+
+        if (authTab == "login" && isAdminLogin)
         {
-            username = authUsername.Trim();
+            if (adminCodeInput != AdminSecretCode)
+            {
+                authMessage = "That admin code is not valid. Please check it and try again.";
+                return;
+            }
+
+            var adminAcc = new UserAccount
+            {
+                Id = "petkoyan-local-admin",
+                Owner = "PetKo ’Yan! Admin",
+                Username = "admin",
+                Email = "admin@petkoyan.local",
+                Role = "admin"
+            };
+            LoadAccountWorkspace(adminAcc);
+            screen = "app";
+            return;
         }
+
+        var trimmedUser = authUsername.Trim();
+        var trimmedEmail = authEmail.Trim().ToLowerInvariant();
+        var trimmedOwner = authOwner.Trim();
+
+        var matching = users.FirstOrDefault(u =>
+            string.Equals(u.Username, trimmedUser, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(u.Email, trimmedEmail, StringComparison.OrdinalIgnoreCase));
+
+        if (authTab == "signup" && matching is not null)
+        {
+            var conflictField = string.Equals(matching.Username, trimmedUser, StringComparison.OrdinalIgnoreCase)
+                ? "username"
+                : "email address";
+            authMessage = $"That {conflictField} has already been used. Please choose another.";
+            return;
+        }
+
+        if (authTab == "login")
+        {
+            if (matching is null || (!string.IsNullOrEmpty(matching.Password) && matching.Password != authPassword))
+            {
+                authMessage = "We couldn’t find those account details. Please try again.";
+                return;
+            }
+
+            var loggedIn = new UserAccount
+            {
+                Id = GetAccountId(matching),
+                Owner = matching.Owner,
+                Username = matching.Username,
+                Email = matching.Email,
+                Password = string.IsNullOrEmpty(matching.Password) ? authPassword : matching.Password,
+                Role = matching.Role
+            };
+            LoadAccountWorkspace(loggedIn);
+            screen = "app";
+            return;
+        }
+
+        // Sign up
+        var newAcc = new UserAccount
+        {
+            Id = $"account-{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}-{Guid.NewGuid().ToString("N")[..6]}",
+            Owner = trimmedOwner,
+            Username = trimmedUser,
+            Email = trimmedEmail,
+            Password = authPassword
+        };
+        users.Add(newAcc);
+        LoadAccountWorkspace(newAcc);
         screen = "app";
     }
 
     private void HandleLogout()
     {
-        authUsername = username;
-        screen = "auth";
+        showLogoutConfirm = false;
+        accountDialog = null;
+        pinningVenueId = null;
+        mapExpanded = false;
+        SwitchAuthTab("login");
+        screen = "cover";
     }
 
-    private void ToggleSupply(int id)
+    private void SelectView(string nextView)
     {
-        var target = items.FirstOrDefault(i => i.Id == id);
+        openSupplyStatusMenuId = null;
+        pinningVenueId = null;
+        view = nextView;
+    }
+
+    private List<SearchResultItem> GetSearchResults()
+    {
+        var q = searchQuery.Trim().ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(q)) return new List<SearchResultItem>();
+
+        var results = new List<SearchResultItem>();
+        for (int i = 0; i < pets.Count; i++)
+        {
+            var entry = pets[i];
+            var p = entry.Pet;
+            var matches = new List<(string Label, string Value)>();
+
+            void Check(string label, string? val)
+            {
+                if (!string.IsNullOrWhiteSpace(val) && val.ToLowerInvariant().Contains(q))
+                {
+                    matches.Add((label, val));
+                }
+            }
+
+            Check("Name", p.Name);
+            Check("Animal type", p.AnimalType);
+            Check("Breed", p.Breed);
+            Check("Birthday", p.Birthday);
+            Check("Pet parent", p.PetParent);
+            Check("Current weight", p.CurrentWeight);
+            Check("Allergies", p.Allergies);
+
+            foreach (var rec in entry.HealthRecords)
+            {
+                Check("Health record", rec.Name);
+                Check("Appointment place", rec.Provider);
+            }
+
+            if (matches.Count > 0)
+            {
+                var title = string.IsNullOrWhiteSpace(p.Name) ? $"Pet {i + 1}" : p.Name;
+                var detail = string.Join(" · ", matches.Take(2).Select(m => $"{m.Label}: {m.Value}"));
+                results.Add(new SearchResultItem($"pet-{entry.Id}", title, detail, i));
+            }
+        }
+
+        return results;
+    }
+
+    private void OpenSearchResult(int petIdx)
+    {
+        activePetIndex = Math.Clamp(petIdx, 0, Math.Max(0, pets.Count - 1));
+        dashboardPetIndex = activePetIndex;
+        searchQuery = "";
+        view = "passport";
+    }
+
+    private void FlipDashboardPet(string direction)
+    {
+        if (pets.Count < 2 || dashboardFlipState != "idle") return;
+        int nextIdx = direction == "next"
+            ? (dashboardPetIndex + 1) % pets.Count
+            : (dashboardPetIndex == 0 ? pets.Count - 1 : dashboardPetIndex - 1);
+
+        _ = InvokeAsync(async () =>
+        {
+            dashboardFlipState = direction == "next" ? "out-next" : "out-previous";
+            StateHasChanged();
+            await Task.Delay(320);
+            dashboardPetIndex = nextIdx;
+            dashboardFlipState = direction == "next" ? "in-next" : "in-previous";
+            StateHasChanged();
+            await Task.Delay(350);
+            dashboardFlipState = "idle";
+            StateHasChanged();
+        });
+    }
+
+    private void OpenDashboardPassport(bool scrollToHealthRecord)
+    {
+        activePetIndex = Math.Clamp(dashboardPetIndex, 0, Math.Max(0, pets.Count - 1));
+        view = "passport";
+        if (scrollToHealthRecord)
+        {
+            _ = InvokeAsync(async () =>
+            {
+                await Task.Delay(60);
+                await JS.InvokeVoidAsync("petKoYanMap.scrollToElement", "health-record");
+            });
+        }
+    }
+
+    private void FlipPassportPet(int targetIdx)
+    {
+        if (pets.Count < 2 || targetIdx == activePetIndex || targetIdx < 0 || targetIdx >= pets.Count || passportFlipState != "idle")
+            return;
+
+        var dir = targetIdx > activePetIndex ? "next" : "previous";
+        _ = InvokeAsync(async () =>
+        {
+            passportFlipState = dir == "next" ? "out-next" : "out-previous";
+            StateHasChanged();
+            await Task.Delay(320);
+            activePetIndex = targetIdx;
+            dashboardPetIndex = targetIdx;
+            passportFlipState = dir == "next" ? "in-next" : "in-previous";
+            StateHasChanged();
+            await Task.Delay(350);
+            passportFlipState = "idle";
+            StateHasChanged();
+        });
+    }
+
+    private void AddAnotherPet()
+    {
+        var newPet = CreateDefaultPetEntry(owner);
+        pets.Add(newPet);
+        activePetIndex = pets.Count - 1;
+        dashboardPetIndex = activePetIndex;
+        PersistAccountWorkspace();
+    }
+
+    private void ConfirmRemoveCurrentPet()
+    {
+        if (pets.Count > 1)
+        {
+            pets.RemoveAt(activePetIndex);
+            activePetIndex = Math.Clamp(activePetIndex, 0, pets.Count - 1);
+            dashboardPetIndex = activePetIndex;
+            PersistAccountWorkspace();
+        }
+        editingPassport = false;
+        showRemovePetConfirm = false;
+    }
+
+    private void UpdatePetField(Action<PetDetails> updater)
+    {
+        updater(ActivePetEntry.Pet);
+        PersistAccountWorkspace();
+    }
+
+    private void TogglePassportEdit()
+    {
+        editingPassport = !editingPassport;
+        PersistAccountWorkspace();
+    }
+
+    // Health Records
+    private void UpdateHealthRecord(long id, Action<HealthRecord> updater)
+    {
+        var target = ActivePetEntry.HealthRecords.FirstOrDefault(r => r.Id == id);
         if (target is not null)
         {
-            target.Checked = !target.Checked;
+            updater(target);
+            PersistAccountWorkspace();
         }
+    }
+
+    private void AddHealthRecord()
+    {
+        ActivePetEntry.HealthRecords.Add(new HealthRecord
+        {
+            Id = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+            Name = "New health record",
+            Date = "",
+            Provider = "",
+            Status = "Upcoming"
+        });
+        PersistAccountWorkspace();
+    }
+
+    private void ConfirmDeleteHealthRecord()
+    {
+        if (recordPendingDelete is not null)
+        {
+            ActivePetEntry.HealthRecords.RemoveAll(r => r.Id == recordPendingDelete.Id);
+            recordPendingDelete = null;
+            PersistAccountWorkspace();
+        }
+    }
+
+    // Supplies
+    private static string GetSupplyStatus(SupplyItem item)
+    {
+        if (!string.IsNullOrWhiteSpace(item.Status))
+            return item.Status;
+        return item.Checked ? "bought" : "needed";
+    }
+
+    private void ToggleSupplyStatusMenu(long id)
+    {
+        openSupplyStatusMenuId = openSupplyStatusMenuId == id ? null : id;
+    }
+
+    private void SetSupplyStatus(long id, string status)
+    {
+        var item = supplies.FirstOrDefault(i => i.Id == id);
+        if (item is not null)
+        {
+            item.Status = status;
+            item.Checked = status == "bought";
+            PersistAccountWorkspace();
+        }
+        openSupplyStatusMenuId = null;
+    }
+
+    private void RenameSupplyItem(long id, string newName)
+    {
+        var item = supplies.FirstOrDefault(i => i.Id == id);
+        if (item is not null)
+        {
+            item.Name = newName;
+            PersistAccountWorkspace();
+        }
+    }
+
+    private void RemoveSupplyItem(long id)
+    {
+        supplies.RemoveAll(i => i.Id == id);
+        PersistAccountWorkspace();
     }
 
     private void AddSupplyItem()
     {
         if (string.IsNullOrWhiteSpace(newItem))
-        {
             return;
-        }
 
-        items.Add(new SupplyItem
+        supplies.Add(new SupplyItem
         {
-            Id = (items.Count > 0 ? items.Max(i => i.Id) : 0) + 1,
+            Id = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
             Name = newItem.Trim(),
-            Note = "Just added to the list",
             Checked = false,
             Color = "coral",
+            Status = "needed"
         });
         newItem = "";
+        PersistAccountWorkspace();
     }
 
     private void HandleSupplyKeyDown(KeyboardEventArgs e)
@@ -698,40 +2100,328 @@ else
         }
     }
 
+    // Map & Directory
+    private static string GetVenueColor(string? type) => NormalizePlaceType(type) switch
+    {
+        "Clinic" => "teal",
+        "Park" => "sage",
+        "Cafe" => "coral",
+        _ => "yellow"
+    };
+
+    private static string GetVenueIcon(string? type) => NormalizePlaceType(type) switch
+    {
+        "Clinic" => "heart",
+        "Park" => "location",
+        "Cafe" => "paw",
+        _ => "edit"
+    };
+
+    private void StartPinningVenue(long venueId)
+    {
+        pinningVenueId = venueId;
+    }
+
+    private void ToggleMapExpanded(bool expanded)
+    {
+        mapExpanded = expanded;
+    }
+
+    [JSInvokable]
+    public void OnMapClicked(double lat, double lng)
+    {
+        if (!IsAdmin || pinningVenueId is null) return;
+        var target = venues.FirstOrDefault(v => v.Id == pinningVenueId.Value);
+        if (target is not null)
+        {
+            target.Pin = new MapPin { Lat = lat, Lng = lng };
+            PersistPlacesAndReviews();
+        }
+        pinningVenueId = null;
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public void OnVenueMarkerClicked(long venueId)
+    {
+        if (IsAdmin) return;
+        var target = venues.FirstOrDefault(v => v.Id == venueId);
+        if (target is not null)
+        {
+            selectedVenue = target;
+            reviewRating = 0;
+            reviewComment = "";
+            StateHasChanged();
+        }
+    }
+
+    private void OpenPlaceEditor(PlaceVenue? venue)
+    {
+        addressLookupMessage = "";
+        editingVenue = venue;
+        if (venue is not null)
+        {
+            placeForm = new PlaceVenue
+            {
+                Id = venue.Id,
+                Type = NormalizePlaceType(venue.Type),
+                Name = venue.Name,
+                Info = venue.Info,
+                Photo = venue.Photo,
+                Address = venue.Address,
+                Pin = venue.Pin is not null ? new MapPin { Lat = venue.Pin.Lat, Lng = venue.Pin.Lng } : null
+            };
+        }
+        else
+        {
+            placeForm = CreateDefaultPlaceForm();
+        }
+        showPlaceEditor = true;
+    }
+
+    private void ClosePlaceEditor()
+    {
+        editingVenue = null;
+        placeForm = CreateDefaultPlaceForm();
+        addressLookupMessage = "";
+        showPlaceEditor = false;
+    }
+
+    private void HandleAddressInput(ChangeEventArgs e)
+    {
+        var addr = e.Value?.ToString() ?? "";
+        placeForm.Address = addr;
+
+        addressGeocodeCts?.Cancel();
+        addressGeocodeCts = new System.Threading.CancellationTokenSource();
+        var token = addressGeocodeCts.Token;
+
+        _ = InvokeAsync(async () =>
+        {
+            try
+            {
+                await Task.Delay(900, token);
+                if (!token.IsCancellationRequested)
+                {
+                    await LookupAddressAsync(addr);
+                }
+            }
+            catch (TaskCanceledException) { }
+        });
+    }
+
+    private async Task HandleAddressKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            addressGeocodeCts?.Cancel();
+            await LookupAddressAsync(placeForm.Address);
+        }
+    }
+
+    private async Task LookupAddressAsync(string? address)
+    {
+        if (string.IsNullOrWhiteSpace(address) || address.Trim().Length < 4)
+        {
+            addressLookupMessage = "";
+            StateHasChanged();
+            return;
+        }
+
+        addressLookupMessage = "Looking up address...";
+        StateHasChanged();
+
+        try
+        {
+            using var client = HttpClientFactory.CreateClient();
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("PetKoYanApp/1.0");
+            var url = $"https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=ph&q={Uri.EscapeDataString(address.Trim())}";
+            var results = await client.GetFromJsonAsync<List<NominatimResult>>(url);
+            if (results is not null && results.Count > 0 &&
+                double.TryParse(results[0].Lat, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var lat) &&
+                double.TryParse(results[0].Lon, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var lon))
+            {
+                placeForm.Pin = new MapPin { Lat = lat, Lng = lon };
+                addressLookupMessage = $"Pin found: {results[0].DisplayName}";
+            }
+            else
+            {
+                addressLookupMessage = "Address not found. Try adding the barangay or city.";
+            }
+        }
+        catch
+        {
+            addressLookupMessage = "Could not reach the map service. Check your internet.";
+        }
+
+        StateHasChanged();
+    }
+
+    private void SavePlaceEditor()
+    {
+        var id = editingVenue?.Id ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var savedPlace = new PlaceVenue
+        {
+            Id = id,
+            Type = NormalizePlaceType(placeForm.Type),
+            Name = placeForm.Name.Trim(),
+            Info = placeForm.Info.Trim(),
+            Photo = placeForm.Photo,
+            Address = placeForm.Address?.Trim() ?? "",
+            Pin = placeForm.Pin
+        };
+
+        if (editingVenue is not null)
+        {
+            var oldName = editingVenue.Name;
+            var idx = venues.FindIndex(v => v.Id == editingVenue.Id);
+            if (idx >= 0)
+            {
+                venues[idx] = savedPlace;
+            }
+            if (!string.Equals(oldName, savedPlace.Name, StringComparison.Ordinal))
+            {
+                foreach (var r in reviews.Where(r => r.Venue == oldName))
+                {
+                    r.Venue = savedPlace.Name;
+                }
+            }
+        }
+        else
+        {
+            venues.Add(savedPlace);
+        }
+
+        PersistPlacesAndReviews();
+        var needsPinning = editingVenue is null && savedPlace.Pin is null;
+        ClosePlaceEditor();
+        if (needsPinning)
+        {
+            pinningVenueId = id;
+        }
+    }
+
+    private void ConfirmDeleteVenue()
+    {
+        if (venuePendingDelete is not null)
+        {
+            venues.RemoveAll(v => v.Id == venuePendingDelete.Id);
+            reviews.RemoveAll(r => string.Equals(r.Venue, venuePendingDelete.Name, StringComparison.OrdinalIgnoreCase));
+            venuePendingDelete = null;
+            PersistPlacesAndReviews();
+        }
+    }
+
+    private void PostVenueReview()
+    {
+        if (selectedVenue is null || reviewRating <= 0) return;
+
+        reviews.Add(new PlaceReview
+        {
+            Id = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+            Venue = selectedVenue.Name,
+            User = username,
+            Rating = reviewRating,
+            Comment = reviewComment.Trim()
+        });
+
+        reviewComment = "";
+        reviewRating = 0;
+        PersistPlacesAndReviews();
+    }
+
+    // Account Updates
+    private void ConfirmSaveAccountChanges()
+    {
+        owner = draftOwner.Trim();
+        username = draftUsername.Trim();
+        email = draftEmail.Trim();
+        accountDialog = null;
+        PersistAccountWorkspace();
+    }
+
+    private void ValidatePasswordUpdate()
+    {
+        if (string.IsNullOrWhiteSpace(currentPasswordInput) || newPasswordInput.Length < 8)
+        {
+            passwordMessage = "Enter your current password and a new password of at least 8 characters.";
+            return;
+        }
+
+        if (!string.IsNullOrEmpty(currentAccount.Password) && currentPasswordInput != currentAccount.Password)
+        {
+            passwordMessage = "Your current password does not match.";
+            return;
+        }
+
+        accountDialog = "password";
+    }
+
+    private void ConfirmUpdatePassword()
+    {
+        currentAccount.Password = newPasswordInput;
+        currentPasswordInput = "";
+        newPasswordInput = "";
+        passwordMessage = "Your password has been updated.";
+        accountDialog = null;
+        PersistAccountWorkspace();
+    }
+
+    // Photo Uploads (saves directly to wwwroot/uploads/ like /api/upload-base64)
     private async Task UploadPetPhoto(InputFileChangeEventArgs e)
     {
-        var dataUrl = await ReadFileAsDataUrlAsync(e.File);
-        if (dataUrl is not null)
+        var uploadedUrl = await SaveUploadedImageAsync(e.File);
+        if (uploadedUrl is not null)
         {
-            petPhoto = dataUrl;
+            ActivePetEntry.Photo = uploadedUrl;
+            PersistAccountWorkspace();
         }
     }
 
     private async Task UploadOwnerPhoto(InputFileChangeEventArgs e)
     {
-        var dataUrl = await ReadFileAsDataUrlAsync(e.File);
-        if (dataUrl is not null)
+        var uploadedUrl = await SaveUploadedImageAsync(e.File);
+        if (uploadedUrl is not null)
         {
-            ownerPhoto = dataUrl;
+            ownerPhoto = uploadedUrl;
+            PersistAccountWorkspace();
         }
     }
 
-    private static async Task<string?> ReadFileAsDataUrlAsync(IBrowserFile? file)
+    private async Task UploadVenuePhoto(InputFileChangeEventArgs e)
     {
-        if (file is null)
+        var uploadedUrl = await SaveUploadedImageAsync(e.File);
+        if (uploadedUrl is not null)
         {
-            return null;
+            placeForm.Photo = uploadedUrl;
         }
-
-        const long maxFileSize = 5 * 1024 * 1024;
-        await using var stream = file.OpenReadStream(maxFileSize);
-        using var ms = new System.IO.MemoryStream();
-        await stream.CopyToAsync(ms);
-        var base64 = Convert.ToBase64String(ms.ToArray());
-        var contentType = string.IsNullOrWhiteSpace(file.ContentType) ? "image/png" : file.ContentType;
-        return $"data:{contentType};base64,{base64}";
     }
 
+    private async Task<string?> SaveUploadedImageAsync(IBrowserFile? file)
+    {
+        if (file is null) return null;
+
+        const long maxFileSize = 10 * 1024 * 1024;
+        await using var stream = file.OpenReadStream(maxFileSize);
+        using var ms = new MemoryStream();
+        await stream.CopyToAsync(ms);
+        var bytes = ms.ToArray();
+
+        var ext = ".jpg";
+        var contentType = file.ContentType ?? "";
+        if (contentType.Contains("png", StringComparison.OrdinalIgnoreCase)) ext = ".png";
+        else if (contentType.Contains("webp", StringComparison.OrdinalIgnoreCase)) ext = ".webp";
+        else if (contentType.Contains("gif", StringComparison.OrdinalIgnoreCase)) ext = ".gif";
+
+        var uploadsDir = Path.Combine(Env.WebRootPath ?? Path.Combine(Env.ContentRootPath, "wwwroot"), "uploads");
+        Directory.CreateDirectory(uploadsDir);
+
+        var fileName = $"{Guid.NewGuid()}{ext}";
+        await File.WriteAllBytesAsync(Path.Combine(uploadsDir, fileName), bytes);
+        return $"/uploads/{fileName}";
+    }
+
+    // UI Render Helpers
     private RenderFragment RenderLogo(bool compact = false) => __builder =>
     {
         <div class="logo @(compact ? "logo-compact" : "")" aria-label="PetKoYan!">
@@ -740,14 +2430,67 @@ else
         </div>
     };
 
-    private RenderFragment RenderCalendar() => __builder =>
+    private RenderFragment RenderConfirmationDialog(
+        string title,
+        string message,
+        string confirmLabel,
+        string cancelLabel,
+        bool destructive,
+        Action onConfirm,
+        Action onCancel) => __builder =>
     {
+        <div class="confirmation-overlay" role="presentation">
+            <div class="confirmation-dialog" role="dialog" aria-modal="true" aria-labelledby="confirmation-title">
+                <span class="confirmation-icon">
+                    @RenderIcon(destructive ? "alert" : "paw")
+                </span>
+                <span class="kicker">Please confirm</span>
+                <h3 id="confirmation-title">@title</h3>
+                <p>@message</p>
+                <div class="confirmation-actions">
+                    <button type="button" class="button cancel-confirmation" @onclick="onCancel">
+                        @cancelLabel
+                    </button>
+                    <button type="button"
+                            class="button @(destructive ? "delete-confirmation" : "save-confirmation")"
+                            @onclick="onConfirm">
+                        @confirmLabel
+                    </button>
+                </div>
+            </div>
+        </div>
+    };
+
+    private RenderFragment RenderCalendar(List<HealthRecord> records, Action onOpenRecord) => __builder =>
+    {
+        var now = DateTime.Now;
+        var year = now.Year;
+        var month = now.Month;
+        var firstDayOfWeek = (int)new DateTime(year, month, 1).DayOfWeek;
+        var daysInMonth = DateTime.DaysInMonth(year, month);
+        var monthName = now.ToString("MMMM", System.Globalization.CultureInfo.InvariantCulture);
+        var totalSlots = (int)Math.Ceiling((firstDayOfWeek + daysInMonth) / 7.0) * 7;
+
+        var upcoming = records
+            .Where(r => string.Equals(r.Status, "Upcoming", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(r.Date))
+            .OrderBy(r => r.Date)
+            .ToList();
+
+        var appointmentDays = new HashSet<int>();
+        foreach (var rec in upcoming)
+        {
+            if (DateTime.TryParse(rec.Date, out var parsedDate) && parsedDate.Year == year && parsedDate.Month == month)
+            {
+                appointmentDays.Add(parsedDate.Day);
+            }
+        }
+
         <section class="paper-card calendar-card">
             <div class="calendar-top">
-                <span class="month-tag">2026</span>
+                <span class="month-tag">@year</span>
                 <div>
-                    <span>October</span>
-                    <small>care calendar</small>
+                    <span>@monthName</span>
+                    <small>Month</small>
                 </div>
                 @RenderIcon("calendar")
             </div>
@@ -756,62 +2499,170 @@ else
                 {
                     <b>@day</b>
                 }
-                @for (int i = 0; i < 35; i++)
+                @for (int i = 0; i < totalSlots; i++)
                 {
-                    int date = i - 3;
-                    string dayClass = date == 14
-                        ? "selected-day"
-                        : (date < 1 || date > 31 ? "muted-day" : "");
-                    <span class="@dayClass">
-                        @(date > 0 && date < 32 ? date.ToString() : "")
-                    </span>
+                    int date = i - firstDayOfWeek + 1;
+                    bool hasAppt = date >= 1 && date <= daysInMonth && appointmentDays.Contains(date);
+                    var classes = new List<string>();
+                    if (date == now.Day) classes.Add("selected-day");
+                    if (date < 1 || date > daysInMonth) classes.Add("muted-day");
+                    if (hasAppt) classes.Add("appointment-day");
+
+                    <button type="button"
+                            class="@string.Join(" ", classes)"
+                            disabled="@(!hasAppt)"
+                            aria-label="@(hasAppt ? $"Open health appointments on {monthName} {date}" : null)"
+                            @onclick="onOpenRecord">
+                        @(date > 0 && date <= daysInMonth ? date.ToString() : "")
+                    </button>
                 }
             </div>
+            @if (upcoming.Count > 0)
+            {
+                <div class="calendar-appointments">
+                    @foreach (var appt in upcoming)
+                    {
+                        <button type="button" @onclick="onOpenRecord">
+                            <span>@appt.Date</span>
+                            <strong>@appt.Name</strong>
+                            @RenderIcon("right", 14)
+                        </button>
+                    }
+                </div>
+            }
             <div class="calendar-note">
-                <span></span> Oct 14 · Grooming at 2:30 PM
+                <span></span>
+                @(upcoming.Count > 0
+                    ? $"{upcoming.Count} upcoming health appointment{(upcoming.Count == 1 ? "" : "s")}"
+                    : $"Today is {monthName} {now.Day}, {year}")
             </div>
         </section>
     };
 
-    private RenderFragment RenderVaccineRecord() => __builder =>
+    private RenderFragment RenderVaccineRecord(List<HealthRecord> records, bool editable, Action? onOpen) => __builder =>
     {
-        <section class="paper-card vaccine-card">
+        <section class="paper-card vaccine-card @(editable ? "" : "vaccine-preview")"
+                 role="@(editable ? null : "button")"
+                 tabindex="@(editable ? null : 0)"
+                 @onclick="() => { if (!editable) onOpen?.Invoke(); }">
             <div class="section-title">
-                <div>
-                    <span class="kicker">health notes</span>
-                    <h3>Vaccination Record</h3>
-                </div>
                 <span class="round-icon">
                     @RenderIcon("heart")
                 </span>
+                <div>
+                    <span class="kicker">appointments history</span>
+                    <h3>Health Record</h3>
+                </div>
             </div>
             <div class="vaccine-list">
-                <div>
-                    <span class="vax-icon">R</span>
-                    <p>
-                        <strong>Anti-Rabies</strong>
-                        <small>Apr 01, 2026 · Dr. Cruz</small>
-                    </p>
-                    <span class="status completed">Completed</span>
-                </div>
-                <div>
-                    <span class="vax-icon teal">5</span>
-                    <p>
-                        <strong>5-in-1 Booster</strong>
-                        <small>Oct 18, 2026 · PawCare</small>
-                    </p>
-                    <span class="status upcoming">Upcoming</span>
-                </div>
-                <div>
-                    <span class="vax-icon yellow">K</span>
-                    <p>
-                        <strong>Kennel Cough</strong>
-                        <small>Dec 04, 2026 · PawCare</small>
-                    </p>
-                    <span class="status upcoming">Upcoming</span>
-                </div>
+                @foreach (var rec in records)
+                {
+                    var badgeLetter = !string.IsNullOrWhiteSpace(rec.Name) ? rec.Name[..1].ToUpperInvariant() : "V";
+                    <div>
+                        <span class="vax-icon">@badgeLetter</span>
+                        @if (editable && editingHealthRecords)
+                        {
+                            <div class="vaccine-fields">
+                                <input value="@rec.Name"
+                                       aria-label="Health record name"
+                                       @oninput="(e) => UpdateHealthRecord(rec.Id, r => r.Name = e.Value?.ToString() ?? string.Empty)" />
+                                <div class="venue-card-footer">
+                                    <input type="date"
+                                           value="@rec.Date"
+                                           aria-label="Health record date"
+                                           @onchange="(e) => UpdateHealthRecord(rec.Id, r => r.Date = e.Value?.ToString() ?? string.Empty)" />
+                                    <input value="@rec.Provider"
+                                           placeholder="Clinic or veterinarian"
+                                           aria-label="Clinic or veterinarian"
+                                           @oninput="(e) => UpdateHealthRecord(rec.Id, r => r.Provider = e.Value?.ToString() ?? string.Empty)" />
+                                </div>
+                            </div>
+                        }
+                        else
+                        {
+                            <p>
+                                <strong>@rec.Name</strong>
+                                <small>@(string.IsNullOrWhiteSpace(rec.Date) ? "Date not set" : rec.Date)</small>
+                                @if (!string.IsNullOrWhiteSpace(rec.Provider))
+                                {
+                                    <small class="vax-provider">@rec.Provider</small>
+                                }
+                            </p>
+                        }
+
+                        @if (editable && editingHealthRecords)
+                        {
+                            <div class="vaccine-actions">
+                                <select value="@rec.Status"
+                                        aria-label="Health record status"
+                                        @onchange='(e) => UpdateHealthRecord(rec.Id, r => r.Status = e.Value?.ToString() ?? "Upcoming")'>
+                                    <option value="Completed">Completed</option>
+                                    <option value="Upcoming">Upcoming</option>
+                                </select>
+                                <button type="button"
+                                        class="delete-vaccine"
+                                        aria-label="@($"Delete {rec.Name} record")"
+                                        @onclick="() => recordPendingDelete = rec">
+                                    @RenderIcon("close", 15)
+                                </button>
+                            </div>
+                        }
+                        else
+                        {
+                            <span class="status @(rec.Status == "Completed" ? "completed" : "upcoming")">
+                                @rec.Status
+                            </span>
+                        }
+                    </div>
+                }
             </div>
-            <button type="button" class="button outline-button">View all medical notes</button>
+            @if (editable && editingHealthRecords)
+            {
+                <button type="button" class="button add-vaccine" @onclick="AddHealthRecord">
+                    @RenderIcon("plus", 16)
+                    Add record
+                </button>
+            }
+            @if (editable)
+            {
+                <button type="button"
+                        class="button outline-button"
+                        @onclick="() => editingHealthRecords = !editingHealthRecords">
+                    @(editingHealthRecords ? "Save health notes" : "Edit health notes")
+                </button>
+            }
+            else
+            {
+                <button type="button"
+                        class="button outline-button"
+                        @onclick:stopPropagation="true"
+                        @onclick="() => onOpen?.Invoke()">
+                    Open in Pet Passport →
+                </button>
+            }
+            @if (editable && recordPendingDelete is not null)
+            {
+                <div class="confirmation-overlay" role="presentation">
+                    <div class="confirmation-dialog" role="dialog" aria-modal="true" aria-labelledby="delete-vaccine-title">
+                        <span class="confirmation-icon">
+                            @RenderIcon("heart")
+                        </span>
+                        <span class="kicker">Please confirm</span>
+                        <h3 id="delete-vaccine-title">Delete health record?</h3>
+                        <p>
+                            This will remove <strong>@recordPendingDelete.Name</strong> from your pet’s passport.
+                        </p>
+                        <div class="confirmation-actions">
+                            <button type="button" class="button cancel-confirmation" @onclick="() => recordPendingDelete = null">
+                                Keep record
+                            </button>
+                            <button type="button" class="button delete-confirmation" @onclick="ConfirmDeleteHealthRecord">
+                                Delete record
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            }
         </section>
     };
 
@@ -853,8 +2704,21 @@ else
                 case "check":
                     <path d="m5 12 4 4L19 6" />
                     break;
+                case "alert":
+                    <path d="M12 7v6" />
+                    <path d="M12 17h.01" />
+                    break;
                 case "plus":
                     <path d="M12 5v14M5 12h14" />
+                    break;
+                case "left":
+                    <path d="m15 18-6-6 6-6" />
+                    break;
+                case "right":
+                    <path d="m9 18 6-6-6-6" />
+                    break;
+                case "down":
+                    <path d="m6 9 6 6 6-6" />
                     break;
                 case "calendar":
                     <rect x="3" y="5" width="18" height="16" rx="3" />
@@ -876,6 +2740,9 @@ else
                     <circle cx="12" cy="11" r="3" />
                     <path d="M9 11h6M12 8v6" />
                     break;
+                case "maximize":
+                    <path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5" />
+                    break;
             }
         </svg>
     };
@@ -883,5 +2750,8 @@ else
     public void Dispose()
     {
         loadingTimer?.Dispose();
+        addressGeocodeCts?.Cancel();
+        addressGeocodeCts?.Dispose();
+        dotNetRef?.Dispose();
     }
 }
