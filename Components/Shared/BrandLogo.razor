@@ -1,0 +1,9 @@
+<div class="logo @(Compact ? "logo-compact" : "")" aria-label="PetKoYan!">
+    <span>PetKo</span>
+    <span>‘Yan!</span>
+</div>
+
+@code {
+    [Parameter]
+    public bool Compact { get; set; }
+}

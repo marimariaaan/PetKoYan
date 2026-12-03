@@ -1,5 +1,8 @@
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using PetKoYan.Components;
+using PetKoYan.Data;
+using PetKoYan.State;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -7,6 +10,12 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 builder.Services.AddHttpClient();
+
+// Shared Contracts (Pre-Split Setup): SQLite DbContext & Scoped UI State
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? "Data Source=petkoyan.db";
+builder.Services.AddDbContext<PetKoYanDbContext>(options => options.UseSqlite(connectionString));
+builder.Services.AddScoped<AppSessionState>();
+builder.Services.AddScoped<ToastService>();
 
 var app = builder.Build();
 
