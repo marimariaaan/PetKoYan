@@ -1,0 +1,110 @@
+@*
+    Dashboard Overview View (Views/Dashboard/Index.cshtml)
+    Rendered by DashboardController.Index() at GET /Dashboard.
+    Composes 4 cards: Pet Passport overview stack, Care Calendar partial,
+    Supply List overview card, and Health Record preview partial.
+*@
+@model DashboardViewModel
+@{
+    Layout = "_AppShellLayout";
+    ViewData["Title"] = "Home";
+    var pet = Model.ActivePet;
+    var petName = string.IsNullOrWhiteSpace(pet.Name) ? "Pet Name" : pet.Name;
+}
+
+<div class="overview-page">
+    <div class="feature-heading">
+        <h1>Home</h1>
+    </div>
+
+    <div class="overview-grid">
+        @* 1. Pet Passport Card Stack with Previous/Next Pager *@
+        <div class="passport-stack">
+            <div class="passport-flipper flip-idle">
+                <div class="overview-passport passport-front">
+                    <span class="paw-clip">
+                        @await Html.PartialAsync("_Icon", ("paw", 30))
+                    </span>
+                    <img src="@pet.PhotoUrl" alt="@($"{petName}'s profile")" />
+                    <div>
+                        <span class="kicker">Pet Passport</span>
+                        <h2>@petName</h2>
+                        <dl>
+                            <div>
+                                <dt>Breed</dt>
+                                <dd>@(string.IsNullOrWhiteSpace(pet.Breed) ? "—" : pet.Breed)</dd>
+                            </div>
+                            <div>
+                                <dt>Weight</dt>
+                                <dd>@(string.IsNullOrWhiteSpace(pet.CurrentWeight) ? "—" : pet.CurrentWeight)</dd>
+                            </div>
+                            <div>
+                                <dt>Allergies</dt>
+                                <dd>@(string.IsNullOrWhiteSpace(pet.Allergies) ? "—" : pet.Allergies)</dd>
+                            </div>
+                        </dl>
+                        <a asp-controller="Passport"
+                           asp-action="Index"
+                           asp-route-petIndex="@Model.ActivePetIndex"
+                           class="open-link">
+                            Open Pet Passport →
+                        </a>
+                        <div class="dashboard-pager">
+                            <a asp-controller="Dashboard"
+                               asp-action="Index"
+                               asp-route-petIndex="@Model.PreviousPetIndex"
+                               asp-route-year="@Model.Calendar.Year"
+                               asp-route-month="@Model.Calendar.Month"
+                               class="button pager-button"
+                               aria-label="Previous pet">
+                                @await Html.PartialAsync("_Icon", ("left", 16))
+                            </a>
+                            <b>@($"{Model.ActivePetIndex + 1} / {Model.Pets.Count}")</b>
+                            <a asp-controller="Dashboard"
+                               asp-action="Index"
+                               asp-route-petIndex="@Model.NextPetIndex"
+                               asp-route-year="@Model.Calendar.Year"
+                               asp-route-month="@Model.Calendar.Month"
+                               class="button pager-button"
+                               aria-label="Next pet">
+                                @await Html.PartialAsync("_Icon", ("right", 16))
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @* 2. Reusable Care Calendar Partial *@
+        @await Html.PartialAsync("_CareCalendar", Model.Calendar)
+
+        @* 3. Supply List Summary Card *@
+        <a asp-controller="Supplies" asp-action="Index" class="overview-supplies paper-card">
+            <span class="round-icon">
+                @await Html.PartialAsync("_Icon", ("bag", 20))
+            </span>
+            <div>
+                <span class="kicker">Inventory</span>
+                <h3>Supply List</h3>
+                <div class="overview-list">
+                    @foreach (var item in Model.Supplies)
+                    {
+                        var statusKey = item.Status.ToString().ToLowerInvariant();
+                        var iconName = item.Status == SupplyStatus.Bought ? "check"
+                                     : item.Status == SupplyStatus.Low ? "alert" : "close";
+                        <span class="supply-state-@statusKey">
+                            <span class="supply-icon @statusKey">
+                                @await Html.PartialAsync("_Icon", (iconName, 18))
+                            </span>
+                            @item.Name
+                        </span>
+                    }
+                </div>
+                <span class="outline-button dashboard-open-button">Open in Supply List →</span>
+            </div>
+        </a>
+
+        @* 4. Reusable Health Record Preview Partial (Editable = false) *@
+        @await Html.PartialAsync("_HealthRecordCard", Model.HealthCard)
+    </div>
+</div>

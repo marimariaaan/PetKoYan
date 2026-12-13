@@ -1,0 +1,332 @@
+@*
+    Pet-Friendly Places Directory & Interactive Map View (Views/Directory/Index.cshtml)
+    Rendered by DirectoryController.Index() at GET /Directory.
+    - Regular Users: browse places, click a card or map pin to view reviews and submit a 1–5 star review.
+    - Admins: Add/Edit/Delete places, auto-geocode addresses, upload venue photos, and click-to-pin on the map.
+*@
+@using System.Text.Json
+@model DirectoryViewModel
+@{
+    Layout = "_AppShellLayout";
+    ViewData["Title"] = Model.IsAdmin ? "Map Manager" : "Pet-friendly Places";
+
+    // Serialize places + reviews cleanly for wwwroot/js/directory-map.js
+    var placesPayload = Model.Places.Select(p => new
+    {
+        id = p.Id,
+        type = p.Type.ToString(),
+        name = p.Name,
+        info = p.Info,
+        address = p.Address,
+        photoUrl = p.PhotoUrl,
+        lat = p.Latitude,
+        lng = p.Longitude,
+        reviews = p.Reviews.Select(r => new
+        {
+            id = r.Id,
+            user = r.AuthorUsername,
+            rating = r.Rating,
+            comment = r.Comment
+        }).ToList()
+    }).ToList();
+
+    var jsonPlaces = JsonSerializer.Serialize(placesPayload);
+}
+
+@section Head {
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+}
+
+<div class="feature-page @(Model.IsAdmin ? "admin-directory" : "")"
+     id="directory-root"
+     data-is-admin="@(Model.IsAdmin ? "true" : "false")"
+     data-selected-place-id="@(Model.SelectedPlaceId?.ToString() ?? "")"
+     data-pinning-place-id="@(Model.PinningPlaceId?.ToString() ?? "")">
+
+    @* Hidden Antiforgery Token for Admin AJAX Pin updates *@
+    <form id="directory-antiforgery-form" class="hidden">
+        @Html.AntiForgeryToken()
+    </form>
+
+    <div class="directory-heading">
+        <div>
+            <span class="kicker">@(Model.IsAdmin ? "Local place management" : "Around Mabini Campus")</span>
+            <h1>@(Model.IsAdmin ? "Admin Dashboard" : "Pet-friendly Places")</h1>
+        </div>
+        <form asp-controller="Directory" asp-action="Index" method="get" class="directory-search">
+            @await Html.PartialAsync("_Icon", ("search", 20))
+            <input name="search"
+                   value="@Model.SearchQuery"
+                   placeholder="Search place names..."
+                   aria-label="Search place names" />
+        </form>
+    </div>
+
+    @if (Model.IsAdmin)
+    {
+        <section class="admin-map-toolbar">
+            <span class="paw-seal">
+                @await Html.PartialAsync("_Icon", ("paw", 20))
+            </span>
+            <div>
+                <strong>Map Place Manager</strong>
+                <p>Add, update, or remove the places shown to pet parents.</p>
+            </div>
+            <button type="button" class="button primary-cta" id="open-add-place-btn">
+                @await Html.PartialAsync("_Icon", ("plus", 20))
+                Add a place
+            </button>
+        </section>
+    }
+
+    <div class="directory-layout">
+        @* Left: Pet-Friendly Venue Cards Grid *@
+        <section class="venue-grid">
+            @if (Model.Places.Count == 0)
+            {
+                <p class="empty-places">No places match your search yet.</p>
+            }
+            else
+            {
+                @for (int i = 0; i < Model.Places.Count; i++)
+                {
+                    var venue = Model.Places[i];
+                    var color = DirectoryViewModel.GetVenueColor(venue.Type);
+                    var icon = DirectoryViewModel.GetVenueIcon(venue.Type);
+                    var indexLabel = (i + 1).ToString("D2");
+                    var avgRating = venue.Reviews.Count > 0 ? venue.Reviews.Average(r => r.Rating) : 0;
+
+                    <article class="venue-card @(Model.IsAdmin ? "admin-venue-card" : "")"
+                             data-venue-card="@venue.Id"
+                             role="@(Model.IsAdmin ? null : "button")"
+                             tabindex="@(Model.IsAdmin ? null : 0)">
+                        <div class="venue-illustration @color @(!string.IsNullOrWhiteSpace(venue.PhotoUrl) ? "has-photo" : "")">
+                            @if (!string.IsNullOrWhiteSpace(venue.PhotoUrl))
+                            {
+                                <img class="venue-photo" src="@venue.PhotoUrl" alt="@($"{venue.Name} place")" />
+                            }
+                            else
+                            {
+                                @await Html.PartialAsync("_Icon", (icon, 46))
+                            }
+                            <span class="venue-number">@indexLabel</span>
+                            <span class="doodle-dots">· · ·</span>
+                        </div>
+
+                        <div class="venue-body">
+                            <div class="venue-meta">
+                                <span>@venue.Type</span>
+                                @if (venue.Reviews.Count > 0)
+                                {
+                                    <span>@($"★ {avgRating:0.0} ({venue.Reviews.Count})")</span>
+                                }
+                            </div>
+                            <h3>@venue.Name</h3>
+                            <p>@venue.Info</p>
+                            @if (!string.IsNullOrWhiteSpace(venue.Address))
+                            {
+                                <small class="venue-address">@venue.Address</small>
+                            }
+
+                            @if (Model.IsAdmin)
+                            {
+                                <div class="venue-admin-actions">
+                                    <button type="button"
+                                            class="button pin-place-button"
+                                            data-start-pin="@venue.Id">
+                                        @await Html.PartialAsync("_Icon", ("location", 16))
+                                        @(venue.Latitude.HasValue ? "Re-pin" : "Pin on map")
+                                    </button>
+                                    <button type="button"
+                                            class="button edit-place-button"
+                                            data-edit-place="@venue.Id">
+                                        @await Html.PartialAsync("_Icon", ("edit", 16))
+                                        Edit
+                                    </button>
+                                    <button type="button"
+                                            class="button delete-place-button"
+                                            data-confirm-form="@($"delete-place-form-{venue.Id}")"
+                                            data-confirm-title="@($"Delete {venue.Name}?")"
+                                            data-confirm-message="This place and its local reviews will be removed from the map dashboard."
+                                            data-confirm-ok="Yes, delete place"
+                                            data-confirm-cancel="Not yet"
+                                            data-confirm-destructive="true">
+                                        @await Html.PartialAsync("_Icon", ("close", 16))
+                                        Delete
+                                    </button>
+                                </div>
+
+                                <form asp-controller="Directory" asp-action="DeletePlace" method="post" id="@($"delete-place-form-{venue.Id}")" class="hidden">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="placeId" value="@venue.Id" />
+                                </form>
+                            }
+                        </div>
+                    </article>
+                }
+            }
+        </section>
+
+        @* Right: Interactive Leaflet Map around PUP Mabini Campus *@
+        <div class="map-expanded-backdrop hidden" id="map-expanded-backdrop" aria-hidden="true"></div>
+
+        <aside id="campus-map"
+               class="map-card"
+               aria-label="Interactive map around PUP Mabini Campus">
+            <div id="petkoyan-leaflet-map" class="leaflet-map"></div>
+
+            <div class="map-pin-instruction hidden" id="map-pin-instruction">
+                @await Html.PartialAsync("_Icon", ("location", 18))
+                <span>Click the map to pin this place</span>
+                <button type="button" class="button" id="cancel-pin-btn">Cancel</button>
+            </div>
+
+            <div class="map-view-control" id="map-view-control">
+                <button type="button" class="button" id="toggle-map-expand-btn">
+                    @await Html.PartialAsync("_Icon", ("maximize", 16))
+                    <span id="toggle-map-expand-label">Full view</span>
+                </button>
+            </div>
+
+            <div class="map-label">
+                <strong>PUP Mabini Campus</strong>
+                <span>H2X6+JJQ, University Ave, Santa Mesa · 2 km campus guide</span>
+            </div>
+        </aside>
+    </div>
+
+    @* ==================== ADMIN PLACE EDITOR MODAL ==================== *@
+    @if (Model.IsAdmin)
+    {
+        <div class="confirmation-overlay hidden" id="place-editor-modal" role="presentation">
+            <section class="place-dialog admin-place-dialog"
+                     role="dialog"
+                     aria-modal="true"
+                     aria-labelledby="place-editor-title">
+                <button type="button" class="button place-dialog-close" id="close-place-editor-btn" aria-label="Close">
+                    @await Html.PartialAsync("_Icon", ("close", 20))
+                </button>
+                <span class="kicker">Admin place editor</span>
+                <h2 id="place-editor-title">Add a new place</h2>
+
+                <form asp-controller="Directory"
+                      asp-action="SavePlace"
+                      method="post"
+                      enctype="multipart/form-data"
+                      class="admin-place-form"
+                      id="admin-place-form">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="Id" id="editor-place-id" />
+                    <input type="hidden" name="PhotoUrl" id="editor-place-photo-url" />
+                    <input type="hidden" name="Latitude" id="editor-place-lat" />
+                    <input type="hidden" name="Longitude" id="editor-place-lng" />
+
+                    <label>
+                        Place name
+                        <input name="Name" id="editor-place-name" required />
+                    </label>
+
+                    <label>
+                        Address
+                        <input name="Address"
+                               id="editor-place-address"
+                               placeholder="Type an address and the pin is placed automatically" />
+                        <small class="category-color-note" id="editor-geocode-status"></small>
+                    </label>
+
+                    <label>
+                        Place type
+                        <select name="Type" id="editor-place-type">
+                            <option value="Clinic">Clinic</option>
+                            <option value="Park">Park</option>
+                            <option value="Cafe">Cafe</option>
+                            <option value="Others">Others</option>
+                        </select>
+                        <small class="category-color-note" id="editor-color-note">Card and pin color: teal</small>
+                    </label>
+
+                    <label class="venue-photo-upload">
+                        Place picture
+                        <img id="editor-photo-preview" class="hidden" src="" alt="Place upload preview" />
+                        <span id="editor-photo-placeholder">
+                            @await Html.PartialAsync("_Icon", ("plus", 20))
+                            Choose a photo
+                        </span>
+                        <input type="file" name="photoFile" id="editor-photo-input" accept="image/*" />
+                    </label>
+
+                    <label>
+                        Details
+                        <textarea name="Info"
+                                  id="editor-place-info"
+                                  placeholder="Hours, amenities, or visit notes"></textarea>
+                    </label>
+
+                    <button type="submit" class="button primary-cta">
+                        @await Html.PartialAsync("_Icon", ("check", 20))
+                        <span id="editor-submit-label">Save &amp; pin on map</span>
+                    </button>
+                </form>
+            </section>
+        </div>
+    }
+    else
+    {
+        @* ==================== USER PLACE DETAIL & REVIEWS MODAL ==================== *@
+        <div class="confirmation-overlay hidden" id="place-detail-modal" role="presentation">
+            <section class="place-dialog"
+                     role="dialog"
+                     aria-modal="true"
+                     aria-labelledby="place-detail-title">
+                <button type="button" class="button place-dialog-close" id="close-place-detail-btn" aria-label="Close">
+                    @await Html.PartialAsync("_Icon", ("close", 20))
+                </button>
+                <span class="kicker" id="place-detail-type"></span>
+                <h2 id="place-detail-title"></h2>
+                <p id="place-detail-info"></p>
+                <p class="mvc-detail-address" id="place-detail-address"></p>
+
+                <div class="review-list" id="place-detail-reviews"></div>
+
+                <form asp-controller="Directory" asp-action="AddReview" method="post" class="review-form" id="review-form">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="placeId" id="review-place-id" />
+                    <input type="hidden" name="rating" id="review-rating-input" value="5" />
+
+                    <fieldset class="star-picker">
+                        <legend>Your rating</legend>
+                        <div id="star-picker-buttons">
+                            @for (int s = 1; s <= 5; s++)
+                            {
+                                <button type="button"
+                                        class="selected"
+                                        data-star="@s"
+                                        aria-label="@($"{s} star{(s == 1 ? "" : "s")}")">
+                                    ★
+                                </button>
+                            }
+                        </div>
+                    </fieldset>
+
+                    <label>
+                        Leave a comment
+                        <textarea name="comment"
+                                  id="review-comment-input"
+                                  placeholder="Share what other pet parents should know..."></textarea>
+                    </label>
+
+                    <button type="submit" class="button primary-cta">
+                        Post review
+                    </button>
+                </form>
+            </section>
+        </div>
+    }
+</div>
+
+@* Embedded JSON data read cleanly by wwwroot/js/directory-map.js *@
+<script type="application/json" id="directory-places-data">@Html.Raw(jsonPlaces)</script>
+
+@section Scripts {
+    <script src="~/js/directory-map.js" asp-append-version="true"></script>
+}

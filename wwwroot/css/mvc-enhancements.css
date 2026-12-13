@@ -1,0 +1,202 @@
+/* ============================================================================
+ * PetKo'Yan! — MVC Layout & Component Enhancements (mvc-enhancements.css)
+ * ============================================================================
+ * Layered gently on top of wwwroot/app.css so standard ASP.NET Core MVC
+ * anchor links (<a>), Toast notifications, Care Calendar month arrows, and
+ * search dropdown links match the original scrapbook aesthetic identically.
+ * ============================================================================ */
+
+/* Ensure <a> elements styled with .button match <button> alignment */
+a.button {
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.mvc-tab-link {
+    display: grid !important;
+    place-items: center;
+    text-align: center;
+}
+
+.mvc-block-link {
+    display: block !important;
+    text-align: center;
+    font-weight: 800;
+}
+
+/* Global Search dropdown result links */
+.mvc-search-result-link {
+    border: 0;
+    border-bottom: 1px dashed var(--line);
+    width: 100%;
+    color: var(--ink);
+    text-align: left;
+    cursor: pointer;
+    background: transparent;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 11px;
+    padding: 12px 14px;
+    display: grid;
+    text-decoration: none;
+}
+
+.mvc-search-result-link:last-child {
+    border-bottom: 0;
+}
+
+.mvc-search-result-link:hover,
+.mvc-search-result-link:focus-visible {
+    background: var(--cream);
+}
+
+.mvc-search-result-link > span:nth-child(2) {
+    min-width: 0;
+    display: grid;
+}
+
+/* Care Calendar month navigation arrows & appointment links */
+.calendar-nav-controls {
+    display: flex;
+    gap: 6px;
+}
+
+.calendar-nav-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    background: var(--cream);
+    border: 2px solid var(--line);
+    color: var(--terracotta);
+    display: grid;
+    place-items: center;
+    transition: transform 0.15s, background 0.15s;
+}
+
+.calendar-nav-btn:hover {
+    background: var(--yellow);
+    transform: translateY(-1px);
+}
+
+.calendar-day-cell {
+    aspect-ratio: 1.25;
+    min-height: 24px;
+    color: var(--ink);
+    background: var(--cream);
+    border-radius: 6px;
+    place-items: center;
+    font-size: 11px;
+    font-weight: 800;
+    display: grid;
+    text-decoration: none;
+}
+
+.calendar-appt-link {
+    border: 1px dashed var(--terracotta);
+    width: 100%;
+    color: var(--ink);
+    background: var(--cream);
+    text-align: left;
+    border-radius: 8px;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 9px;
+    display: grid;
+    text-decoration: none;
+}
+
+.calendar-appt-link:hover {
+    background: var(--yellow);
+}
+
+.calendar-appt-link span {
+    color: var(--terracotta);
+    font: 800 8px Quicksand;
+}
+
+.calendar-appt-link strong {
+    font-size: 10px;
+}
+
+/* Supply status menu buttons inside <form> wrappers */
+.status-options form {
+    display: grid;
+}
+
+.status-options form button {
+    width: 100%;
+}
+
+/* Confirmation dialog save button (non-destructive) */
+.save-confirmation {
+    color: #fff;
+    background: var(--sage);
+    box-shadow: 0 4px 0 var(--dark-chocolate);
+}
+
+.mvc-save-health-btn {
+    color: #fff !important;
+    background: var(--terracotta) !important;
+    border-style: solid !important;
+}
+
+.mvc-empty-note {
+    padding: 12px 4px;
+    font-size: 12px;
+    font-weight: 700;
+    opacity: 0.75;
+}
+
+.mvc-detail-address {
+    margin-top: 6px;
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--terracotta);
+}
+
+/* Toast Notification Banner */
+.mvc-toast {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 250;
+    max-width: min(380px, calc(100vw - 40px));
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border-radius: 14px;
+    border: 3px solid var(--yellow);
+    box-shadow: 6px 7px 0 var(--dark-chocolate);
+    font: 800 13px Quicksand, sans-serif;
+    animation: rise 0.25s ease-out;
+}
+
+.mvc-toast-success {
+    background: var(--sage);
+    color: #fff;
+}
+
+.mvc-toast-error {
+    background: var(--coral);
+    color: #fff;
+}
+
+.mvc-toast-info {
+    background: var(--paper);
+    color: var(--ink);
+}
+
+.mvc-toast-close {
+    background: transparent;
+    border: 0;
+    color: inherit;
+    cursor: pointer;
+    padding: 4px;
+    display: grid;
+    place-items: center;
+    margin-left: auto;
+}

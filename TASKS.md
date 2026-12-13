@@ -128,31 +128,31 @@ public interface IGeocodingService
 
 ## 2. Task Distribution by Member
 
-### Member 1 — Infrastructure, Database, Auth & Account (`track/auth-infra`)
+### Member 1 — Infrastructure, Database, Auth & Account (`track/auth-infra`) — **MVC Completed**
 **Focus:** Database initialization, authentication/security, media upload pipeline, app shell layout, toast alerts, and cleanup of unused template files.
 
 #### Assigned Modules & Responsibilities
-- [ ] Implement `Data/DbInitializer.cs` (auto-migrate SQLite + one-time import of existing accounts, pets, supplies, places, and reviews from `data.json`, skipping corrupted legacy keys).
-- [ ] Implement `Services/AuthService.cs` using ASP.NET Core `IPasswordHasher<UserAccount>` (no plaintext passwords), reading admin access code from `IConfiguration["Admin:AccessCode"]` instead of hardcoded constants.
-- [ ] Implement session persistence (Protected Browser Storage or Cookie Auth + `AuthenticationStateProvider`) so refreshing the browser keeps users logged in.
-- [ ] Implement `Services/MediaUploadService.cs` with MIME/extension/magic-byte validation, max file size handling, and orphan image deletion when photos are replaced or deleted.
-- [ ] Build `Components/Layout/AppShellLayout.razor` (Sidebar navigation, Topbar with user avatar/admin badge, logout confirmation modal, and `<GlobalSearch />` slot).
-- [ ] Build `Components/Shared/ToastContainer.razor` connected to `ToastService`.
-- [ ] Slim down `Components/Pages/Home.razor` to Cover + Loading transition → navigates to `/auth` (or `/dashboard` if session exists).
-- [ ] Build `Components/Pages/Auth.razor` (Login, Sign Up, Admin Access, `<EditForm>` validation, real error/loading states).
-- [ ] Build `Components/Pages/Account.razor` (profile photo upload via `IMediaUploadService`, owner/username/email editing, password change with confirmation modal).
-- [ ] Remove unused scaffold files (`Counter.razor`, `Weather.razor`, `NavMenu.razor`, `wwwroot/sync.js`) and remove/secure legacy unauthenticated `/api/data` and `/api/upload-base64` endpoints during integration.
+- [x] Implement `Data/DbInitializer.cs` (auto-create SQLite schema + one-time import of existing accounts, pets, supplies, places, and reviews from `data.json`, skipping corrupted legacy keys).
+- [x] Implement `Services/AuthService.cs` using ASP.NET Core `IPasswordHasher<UserAccount>` (no plaintext passwords), reading admin access code from `IConfiguration["Admin:AccessCode"]` instead of hardcoded constants.
+- [x] Implement session persistence via ASP.NET Core Cookie Authentication (`PetKoYan.Auth` in `Program.cs` + `Controllers/AppControllerBase.cs`) so refreshing the browser keeps users logged in (with stale-cookie safeguard in `AuthController`).
+- [x] Implement `Services/MediaUploadService.cs` (`IFormFile`) with MIME/extension/magic-byte validation (JPEG, PNG, WebP, GIF), 5 MB max file size handling, and orphan image deletion when photos are replaced or deleted.
+- [x] Build `Views/Shared/_AppShellLayout.cshtml` + `_Layout.cshtml` (Sidebar navigation, Topbar with user avatar/admin badge, shared logout confirmation modal, and live Global Search box).
+- [x] Build `Views/Shared/_ToastBanner.cshtml` connected to MVC `TempData` (`AppControllerBase.SetToast`) with auto-dismiss in `wwwroot/js/app.js`.
+- [x] Slim down `Controllers/HomeController.cs` + `Views/Home/Index.cshtml` & `Loading.cshtml` to Cover + Loading transition → navigates to `/Auth` (or `/Dashboard` / `/Directory` if session exists).
+- [x] Build `Controllers/AuthController.cs` + `Views/Auth/Index.cshtml` (Login, Sign Up, Admin Access, Forgot Password, Antiforgery validation, real error states).
+- [x] Build `Controllers/AccountController.cs` + `Views/Account/Index.cshtml` (profile photo upload via `IMediaUploadService`, owner/username/email editing, password change with confirmation modal).
+- [x] Remove unused Blazor scaffold files (`Components/`, `State/`, `wwwroot/_framework/`, `wwwroot/sync.js`) and legacy unauthenticated `/api/data` and `/api/upload-base64` endpoints.
 
-#### Exclusive File Ownership
-* `Data/DbInitializer.cs` & `Data/Migrations/*`
+#### Exclusive File Ownership (ASP.NET Core MVC)
+* `Data/DbInitializer.cs`
 * `Services/AuthService.cs`
 * `Services/MediaUploadService.cs`
-* `Components/Layout/AppShellLayout.razor` & `AppShellLayout.razor.css`
-* `Components/Shared/ToastContainer.razor` & `ToastContainer.razor.css`
-* `Components/Pages/Home.razor`
-* `Components/Pages/Auth.razor` & `Auth.razor.css`
-* `Components/Pages/Account.razor` & `Account.razor.css`
-* Deletion of `Counter.razor`, `Weather.razor`, `NavMenu.razor`, `NavMenu.razor.css`, `wwwroot/sync.js`
+* `Controllers/AppControllerBase.cs`, `HomeController.cs`, `AuthController.cs`, `AccountController.cs`
+* `Views/Shared/_Layout.cshtml`, `_AppShellLayout.cshtml`, `_ToastBanner.cshtml`, `_BrandLogo.cshtml`, `_Icon.cshtml`
+* `Views/Home/Index.cshtml`, `Loading.cshtml`, `Error.cshtml`
+* `Views/Auth/Index.cshtml`
+* `Views/Account/Index.cshtml`
+* `wwwroot/js/app.js` & `wwwroot/css/mvc-enhancements.css`
 
 #### Mocking Strategy
 * Register temporary stub implementations for `IPetPassportService`, `ISupplyService`, `ISearchService`, and `IPlaceDirectoryService` in a local dev branch test harness (or temporary DI block) returning empty/fixture lists.

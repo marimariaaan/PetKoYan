@@ -1,0 +1,218 @@
+@*
+    Authentication View (Views/Auth/Index.cshtml)
+    Rendered by AuthController.Index() at GET /Auth.
+    Provides three cleanly separated MVC forms:
+      1. Pet Parent Login  (POST /Auth/Login)
+      2. Admin Access Login (POST /Auth/AdminLogin)
+      3. New Account Signup (POST /Auth/Signup)
+*@
+@model AuthViewModel
+@{
+    ViewData["Title"] = Model.ActiveTab == "signup" ? "Create Account" : "Log In";
+    var isSignup = Model.ActiveTab == "signup";
+    var isAdminMode = !isSignup && Model.IsAdminLogin;
+}
+
+<main class="auth-page swirl-bg">
+    <a asp-controller="Home" asp-action="Index" class="button auth-back" aria-label="Back to the Opening">
+        @await Html.PartialAsync("_Icon", ("left", 24))
+        <span class="visually-hidden">Back to the Opening</span>
+    </a>
+
+    <div class="auth-shell">
+        <section class="auth-intro">
+            @await Html.PartialAsync("_BrandLogo", false)
+            <h2>Passport For Every Kind Of Pet</h2>
+            <div class="auth-dog-sticker">
+                <img src="~/assets/petko-dog.gif" alt="A playful orange dog wagging its tail" />
+            </div>
+            <span class="tape tape-teal">Welcome, Pet Parent!</span>
+        </section>
+
+        <section class="auth-card">
+            @* Tab Switcher: Log In vs Sign Up *@
+            <div class="auth-tabs" role="tablist" aria-label="Authentication">
+                <a asp-controller="Auth" asp-action="Index" asp-route-tab="login"
+                   class="button mvc-tab-link @(!isSignup ? "active" : "")"
+                   role="tab" aria-selected="@(!isSignup)">
+                    Log In
+                </a>
+                <a asp-controller="Auth" asp-action="Index" asp-route-tab="signup"
+                   class="button mvc-tab-link @(isSignup ? "active" : "")"
+                   role="tab" aria-selected="@isSignup">
+                    Sign Up
+                </a>
+            </div>
+
+            <div class="auth-heading">
+                <span class="paw-seal">
+                    @await Html.PartialAsync("_Icon", ("paw", 20))
+                </span>
+                <div>
+                    <span class="kicker">@(isSignup ? "New account" : "Account access")</span>
+                    <h3>@(isSignup ? "Create account" : "Log in")</h3>
+                </div>
+            </div>
+
+            @if (!isSignup && !isAdminMode && !Model.HasExistingUsers)
+            {
+                <p class="account-notice">
+                    Account does not exist yet. Please create an account first.
+                </p>
+            }
+
+            @if (isSignup)
+            {
+                @* ==================== SIGN UP FORM ==================== *@
+                <form asp-controller="Auth" asp-action="Signup" method="post">
+                    @Html.AntiForgeryToken()
+
+                    <label class="field">
+                        <span>Owner name</span>
+                        <span class="input-wrap">
+                            @await Html.PartialAsync("_Icon", ("user", 20))
+                            <input name="OwnerName" value="@Model.Signup.OwnerName" placeholder="Your name" required />
+                        </span>
+                    </label>
+
+                    <label class="field">
+                        <span>Username</span>
+                        <span class="input-wrap">
+                            @await Html.PartialAsync("_Icon", ("user", 20))
+                            <input name="Username"
+                                   value="@Model.Signup.Username"
+                                   placeholder="Choose a username"
+                                   data-cta-username="signup-cta-label"
+                                   data-cta-prefix="Create @@"
+                                   required />
+                        </span>
+                    </label>
+
+                    <label class="field">
+                        <span>Email address</span>
+                        <span class="input-wrap">
+                            @await Html.PartialAsync("_Icon", ("mail", 20))
+                            <input type="email" name="Email" value="@Model.Signup.Email" placeholder="you@example.com" required />
+                        </span>
+                    </label>
+
+                    <label class="field">
+                        <span>Password</span>
+                        <span class="input-wrap">
+                            @await Html.PartialAsync("_Icon", ("lock", 20))
+                            <input type="password" name="Password" placeholder="At least 8 characters" minlength="8" required />
+                        </span>
+                    </label>
+
+                    @if (!string.IsNullOrWhiteSpace(Model.Message))
+                    {
+                        <p class="form-message" style="margin-top: 16px;">@Model.Message</p>
+                    }
+
+                    <button type="submit" class="button primary-cta signup-cta">
+                        <span id="signup-cta-label">
+                            @(string.IsNullOrWhiteSpace(Model.Signup.Username) ? "Create @username" : $"Create @{Model.Signup.Username}")
+                        </span>
+                        @await Html.PartialAsync("_Icon", ("paw", 20))
+                    </button>
+                </form>
+            }
+            else
+            {
+                @* ==================== LOGIN / ADMIN TOGGLE ==================== *@
+                <label class="admin-access-toggle">
+                    <input type="checkbox" id="admin-access-checkbox" checked="@isAdminMode" />
+                    <span>
+                        <strong>Admin access</strong>
+                        <small>Use an admin code to manage map places</small>
+                    </span>
+                </label>
+
+                @* Regular Pet Parent Login Form *@
+                <form asp-controller="Auth" asp-action="Login" method="post" id="user-login-form" class="@(isAdminMode ? "hidden" : "")">
+                    @Html.AntiForgeryToken()
+
+                    <label class="field">
+                        <span>Username</span>
+                        <span class="input-wrap">
+                            @await Html.PartialAsync("_Icon", ("user", 20))
+                            <input name="Username"
+                                   value="@Model.Login.Username"
+                                   placeholder="Enter your username"
+                                   data-cta-username="login-cta-label"
+                                   data-cta-prefix="Log In as @@"
+                                   required />
+                        </span>
+                    </label>
+
+                    <label class="field">
+                        <span>Email address</span>
+                        <span class="input-wrap">
+                            @await Html.PartialAsync("_Icon", ("mail", 20))
+                            <input type="email" id="login-email-input" name="Email" value="@Model.Login.Email" placeholder="you@example.com" required />
+                        </span>
+                    </label>
+
+                    <label class="field">
+                        <span>Password</span>
+                        <span class="input-wrap">
+                            @await Html.PartialAsync("_Icon", ("lock", 20))
+                            <input type="password" name="Password" placeholder="At least 8 characters" minlength="8" required />
+                        </span>
+                    </label>
+
+                    <div class="auth-options forgot-options">
+                        <button type="button" class="text-button" id="forgot-password-btn">
+                            Forgot password?
+                        </button>
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(Model.Message) && !isAdminMode)
+                    {
+                        <p class="form-message">@Model.Message</p>
+                    }
+
+                    <button type="submit" class="button primary-cta">
+                        <span id="login-cta-label">
+                            @(string.IsNullOrWhiteSpace(Model.Login.Username) ? "Log In as @username" : $"Log In as @{Model.Login.Username}")
+                        </span>
+                        @await Html.PartialAsync("_Icon", ("paw", 20))
+                    </button>
+                </form>
+
+                @* Hidden Forgot Password Form (copies #login-email-input on click) *@
+                <form asp-controller="Auth" asp-action="ForgotPassword" method="post" id="forgot-password-form" class="hidden">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="email" id="forgot-password-email" />
+                </form>
+
+                @* Admin Access Login Form *@
+                <form asp-controller="Auth" asp-action="AdminLogin" method="post" id="admin-login-form" class="@(isAdminMode ? "" : "hidden")">
+                    @Html.AntiForgeryToken()
+
+                    <label class="field admin-code-field">
+                        <span>Admin code</span>
+                        <span class="input-wrap">
+                            @await Html.PartialAsync("_Icon", ("lock", 20))
+                            <input type="password"
+                                   name="adminCode"
+                                   placeholder="Enter your admin code"
+                                   autocomplete="off"
+                                   required />
+                        </span>
+                    </label>
+
+                    @if (!string.IsNullOrWhiteSpace(Model.Message) && isAdminMode)
+                    {
+                        <p class="form-message">@Model.Message</p>
+                    }
+
+                    <button type="submit" class="button primary-cta">
+                        Open Admin Dashboard
+                        @await Html.PartialAsync("_Icon", ("paw", 20))
+                    </button>
+                </form>
+            }
+        </section>
+    </div>
+</main>

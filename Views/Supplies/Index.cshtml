@@ -1,0 +1,148 @@
+@*
+    Supply Checklist View (Views/Supplies/Index.cshtml)
+    Rendered by SuppliesController.Index() at GET /Supplies.
+    Supports per-item status dropdowns (Needed / Bought / Running low), adding items,
+    bulk renaming in edit mode, deleting items, and a live progress bar.
+*@
+@model SuppliesViewModel
+@{
+    Layout = "_AppShellLayout";
+    ViewData["Title"] = "Supply Checklist";
+    var allStatuses = new[] { SupplyStatus.Needed, SupplyStatus.Bought, SupplyStatus.Low };
+}
+
+<div class="feature-page">
+    <div class="feature-heading">
+        <h1>Supply Checklist</h1>
+    </div>
+
+    <div class="supplies-layout">
+        <section class="shopping-note">
+            <span class="note-tape"></span>
+            <div class="note-title">
+                <div>
+                    <span>Inventory</span>
+                    <h2>Supply List</h2>
+                </div>
+                <span class="list-count">
+                    @($"{Model.BoughtCount}/{Model.TotalCount}")
+                </span>
+            </div>
+
+            <div class="supply-list">
+                @if (Model.Items.Count == 0)
+                {
+                    <p class="mvc-empty-note">Your supply checklist is empty. Add your first item below!</p>
+                }
+                else
+                {
+                    @for (int i = 0; i < Model.Items.Count; i++)
+                    {
+                        var item = Model.Items[i];
+                        var statusKey = item.Status.ToString().ToLowerInvariant();
+                        var statusLabel = item.Status == SupplyStatus.Low ? "Running low" : statusKey;
+
+                        <div class="supply-item @(item.Status == SupplyStatus.Bought ? "checked" : "") @(Model.IsEditing ? "editing" : "")"
+                             data-supply-row>
+                            @* Status Dropdown Menu *@
+                            <div class="status-menu">
+                                <button type="button"
+                                        class="status-dropdown @statusKey"
+                                        aria-expanded="false"
+                                        aria-label="@($"Status for {item.Name}: {statusLabel}")"
+                                        data-status-toggle>
+                                    <span>@statusLabel</span>
+                                    @await Html.PartialAsync("_Icon", ("down", 14))
+                                </button>
+                                <div class="status-options hidden" data-status-menu>
+                                    @foreach (var opt in allStatuses)
+                                    {
+                                        var optKey = opt.ToString().ToLowerInvariant();
+                                        var optLabel = opt == SupplyStatus.Low ? "Running low" : optKey;
+                                        <form asp-controller="Supplies" asp-action="SetStatus" method="post">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@item.Id" />
+                                            <input type="hidden" name="status" value="@opt" />
+                                            <input type="hidden" name="edit" value="@Model.IsEditing" />
+                                            <button type="submit" class="@optKey">@optLabel</button>
+                                        </form>
+                                    }
+                                </div>
+                            </div>
+
+                            @* Item Name (Plain text or linked to the bulk-rename form below) *@
+                            <span class="supply-copy">
+                                @if (Model.IsEditing)
+                                {
+                                    <input type="hidden" form="supply-rename-form" name="items[@i].Id" value="@item.Id" />
+                                    <input form="supply-rename-form"
+                                           name="items[@i].Name"
+                                           value="@item.Name"
+                                           aria-label="Item name"
+                                           required />
+                                }
+                                else
+                                {
+                                    <strong>@item.Name</strong>
+                                }
+                            </span>
+
+                            @if (Model.IsEditing)
+                            {
+                                <form asp-controller="Supplies" asp-action="Delete" method="post">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="id" value="@item.Id" />
+                                    <button type="submit" class="button remove-supply-button">
+                                        @await Html.PartialAsync("_Icon", ("close", 15))
+                                        Remove
+                                    </button>
+                                </form>
+                            }
+                        </div>
+                    }
+                }
+            </div>
+
+            @* Add New Supply Item Form *@
+            <form asp-controller="Supplies" asp-action="Add" method="post" class="add-item-row">
+                @Html.AntiForgeryToken()
+                <input name="name" placeholder="Add a new supply..." required />
+                <button type="submit" class="button">Add</button>
+            </form>
+
+            @* Bulk Edit / Save Toolbar *@
+            <div class="supply-toolbar">
+                @if (Model.IsEditing)
+                {
+                    <form asp-controller="Supplies" asp-action="SaveRenames" method="post" id="supply-rename-form">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="button outline-button edit-all-button">
+                            @await Html.PartialAsync("_Icon", ("check", 16))
+                            Save all items
+                        </button>
+                    </form>
+                }
+                else
+                {
+                    <a asp-controller="Supplies" asp-action="Index" asp-route-edit="true"
+                       class="button outline-button edit-all-button">
+                        @await Html.PartialAsync("_Icon", ("edit", 16))
+                        Edit items
+                    </a>
+                }
+            </div>
+        </section>
+
+        @* Right Summary Progress Card *@
+        <aside class="supply-summary">
+            <div class="basket-icon">
+                @await Html.PartialAsync("_Icon", ("bag", 42))
+            </div>
+            <h3>Supply List</h3>
+            <p>@($"{Model.BoughtCount} of {Model.TotalCount} essentials ready")</p>
+            <div class="mini-progress">
+                <span style="@($"width: {Model.ProgressPercent.ToString(System.Globalization.CultureInfo.InvariantCulture)}%;")"></span>
+            </div>
+        </aside>
+    </div>
+</div>
