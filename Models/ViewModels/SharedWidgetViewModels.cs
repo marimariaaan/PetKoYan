@@ -2,7 +2,7 @@ namespace PetKoYan.Models.ViewModels;
 
 /// <summary>
 /// ViewModel for the reusable Care Calendar partial (<c>Views/Shared/_CareCalendar.cshtml</c>).
-/// Supports browsing previous and next months while highlighting upcoming appointments.
+/// Supports browsing previous and next months while highlighting upcoming and overdue appointments.
 /// </summary>
 public class CareCalendarViewModel
 {
@@ -14,6 +14,9 @@ public class CareCalendarViewModel
     public DateTime FirstOfMonth => new(Year, Month, 1);
     public DateTime PreviousMonth => FirstOfMonth.AddMonths(-1);
     public DateTime NextMonth => FirstOfMonth.AddMonths(1);
+
+    public int OverdueCount => UpcomingRecords.Count(r => r.EffectiveStatus == HealthRecordStatus.Overdue);
+    public int PendingUpcomingCount => UpcomingRecords.Count(r => r.EffectiveStatus == HealthRecordStatus.Upcoming);
 }
 
 /// <summary>

@@ -6,7 +6,7 @@ namespace PetKoYan.Controllers;
 
 /// <summary>
 /// JSON endpoint backing the Topbar Global Search box (<c>GET /Search/Query?q=...</c>).
-/// Returns matching Pet Passports, Health Records, Supply Items, and Map Places.
+/// Returns categorized results across Pet Passports, Health Records, Supply Items, and Pet-Friendly Places.
 /// </summary>
 [Authorize]
 public class SearchController : AppControllerBase
@@ -21,7 +21,13 @@ public class SearchController : AppControllerBase
     [HttpGet]
     public async Task<IActionResult> Query(string? q)
     {
-        var results = await _searchService.SearchAsync(CurrentUserId, IsAdmin, q ?? string.Empty);
+        var trimmed = q?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(trimmed))
+        {
+            return Json(Array.Empty<object>());
+        }
+
+        var results = await _searchService.SearchAsync(CurrentUserId, IsAdmin, trimmed);
         return Json(results);
     }
 }

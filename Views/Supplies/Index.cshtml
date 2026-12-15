@@ -1,8 +1,9 @@
 @*
     Supply Checklist View (Views/Supplies/Index.cshtml)
     Rendered by SuppliesController.Index() at GET /Supplies.
-    Supports per-item status dropdowns (Needed / Bought / Running low), adding items,
-    bulk renaming in edit mode, deleting items, and a live progress bar.
+    Supports per-item status dropdowns (Needed / Bought / Running low), validated item creation,
+    transactional inline edit mode (rename, status change, and remove staged until Save; Cancel reverts all),
+    live bought/total progress bar, and empty state seeding.
 *@
 @model SuppliesViewModel
 @{
@@ -24,15 +25,33 @@
                     <span>Inventory</span>
                     <h2>Supply List</h2>
                 </div>
-                <span class="list-count">
+                <span class="list-count" id="supply-list-count" aria-label="@($"{Model.BoughtCount} of {Model.TotalCount} items bought")">
                     @($"{Model.BoughtCount}/{Model.TotalCount}")
                 </span>
             </div>
 
-            <div class="supply-list">
+            @if (!string.IsNullOrWhiteSpace(Model.ValidationError))
+            {
+                <p class="mvc-inline-validation" role="alert">@Model.ValidationError</p>
+            }
+
+            <div class="supply-list" id="supply-list-container">
                 @if (Model.Items.Count == 0)
                 {
-                    <p class="mvc-empty-note">Your supply checklist is empty. Add your first item below!</p>
+                    <div class="mvc-supplies-empty">
+                        <span class="mvc-supplies-empty-icon" aria-hidden="true">
+                            @await Html.PartialAsync("_Icon", ("bag", 28))
+                        </span>
+                        <strong>Your supply checklist is empty</strong>
+                        <p>Add your pet’s essentials below, or start with our recommended starter pack.</p>
+                        <form asp-controller="Supplies" asp-action="SeedStarter" method="post">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="button outline-button">
+                                @await Html.PartialAsync("_Icon", ("plus", 16))
+                                Load starter essentials
+                            </button>
+                        </form>
+                    </div>
                 }
                 else
                 {
@@ -40,45 +59,85 @@
                     {
                         var item = Model.Items[i];
                         var statusKey = item.Status.ToString().ToLowerInvariant();
-                        var statusLabel = item.Status == SupplyStatus.Low ? "Running low" : statusKey;
+                        var statusLabel = SuppliesViewModel.GetStatusLabel(item.Status);
 
                         <div class="supply-item @(item.Status == SupplyStatus.Bought ? "checked" : "") @(Model.IsEditing ? "editing" : "")"
-                             data-supply-row>
-                            @* Status Dropdown Menu *@
+                             data-supply-row
+                             data-current-status="@item.Status"
+                             data-deleted="false">
+                            @if (Model.IsEditing)
+                            {
+                                <input type="hidden" form="supply-edit-form" name="items[@i].Id" value="@item.Id" />
+                                <input type="hidden" form="supply-edit-form" name="items[@i].Status" value="@item.Status" data-staged-status />
+                                <input type="hidden" form="supply-edit-form" name="items[@i].IsDeleted" value="false" data-staged-deleted />
+                            }
+
+                            @* Interactive Status Dropdown Menu (outside-click & Escape close in app.js) *@
                             <div class="status-menu">
                                 <button type="button"
                                         class="status-dropdown @statusKey"
                                         aria-expanded="false"
+                                        aria-haspopup="menu"
                                         aria-label="@($"Status for {item.Name}: {statusLabel}")"
                                         data-status-toggle>
-                                    <span>@statusLabel</span>
+                                    <span data-status-label>@statusLabel</span>
                                     @await Html.PartialAsync("_Icon", ("down", 14))
                                 </button>
-                                <div class="status-options hidden" data-status-menu>
+                                <div class="status-options hidden" role="menu" data-status-menu>
                                     @foreach (var opt in allStatuses)
                                     {
                                         var optKey = opt.ToString().ToLowerInvariant();
-                                        var optLabel = opt == SupplyStatus.Low ? "Running low" : optKey;
-                                        <form asp-controller="Supplies" asp-action="SetStatus" method="post">
-                                            @Html.AntiForgeryToken()
-                                            <input type="hidden" name="id" value="@item.Id" />
-                                            <input type="hidden" name="status" value="@opt" />
-                                            <input type="hidden" name="edit" value="@Model.IsEditing" />
-                                            <button type="submit" class="@optKey">@optLabel</button>
-                                        </form>
+                                        var optLabel = SuppliesViewModel.GetStatusLabel(opt);
+                                        var isSelected = opt == item.Status;
+
+                                        @if (Model.IsEditing)
+                                        {
+                                            <button type="button"
+                                                    role="menuitemradio"
+                                                    aria-checked="@(isSelected ? "true" : "false")"
+                                                    class="@optKey @(isSelected ? "is-selected" : "")"
+                                                    data-stage-status="@opt"
+                                                    data-stage-status-key="@optKey"
+                                                    data-stage-status-label="@optLabel">
+                                                <span>@optLabel</span>
+                                                <span class="mvc-opt-check @(isSelected ? "" : "hidden")">
+                                                    @await Html.PartialAsync("_Icon", ("check", 13))
+                                                </span>
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <form asp-controller="Supplies" asp-action="SetStatus" method="post">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@item.Id" />
+                                                <input type="hidden" name="status" value="@opt" />
+                                                <input type="hidden" name="edit" value="false" />
+                                                <button type="submit"
+                                                        role="menuitemradio"
+                                                        aria-checked="@(isSelected ? "true" : "false")"
+                                                        class="@optKey @(isSelected ? "is-selected" : "")">
+                                                    <span>@optLabel</span>
+                                                    @if (isSelected)
+                                                    {
+                                                        @await Html.PartialAsync("_Icon", ("check", 13))
+                                                    }
+                                                </button>
+                                            </form>
+                                        }
                                     }
                                 </div>
                             </div>
 
-                            @* Item Name (Plain text or linked to the bulk-rename form below) *@
+                            @* Item Name (Plain text or inline rename input bound to bulk edit form) *@
                             <span class="supply-copy">
                                 @if (Model.IsEditing)
                                 {
-                                    <input type="hidden" form="supply-rename-form" name="items[@i].Id" value="@item.Id" />
-                                    <input form="supply-rename-form"
+                                    <input form="supply-edit-form"
                                            name="items[@i].Name"
                                            value="@item.Name"
-                                           aria-label="Item name"
+                                           maxlength="160"
+                                           aria-label="@($"Rename {item.Name}")"
+                                           data-staged-name
                                            required />
                                 }
                                 else
@@ -89,48 +148,71 @@
 
                             @if (Model.IsEditing)
                             {
-                                <form asp-controller="Supplies" asp-action="Delete" method="post">
-                                    @Html.AntiForgeryToken()
-                                    <input type="hidden" name="id" value="@item.Id" />
-                                    <button type="submit" class="button remove-supply-button">
-                                        @await Html.PartialAsync("_Icon", ("close", 15))
-                                        Remove
-                                    </button>
-                                </form>
+                                <button type="button"
+                                        class="button remove-supply-button"
+                                        data-stage-remove
+                                        aria-label="@($"Remove {item.Name}")">
+                                    @await Html.PartialAsync("_Icon", ("close", 15))
+                                    Remove
+                                </button>
                             }
                         </div>
+                    }
+
+                    @if (Model.IsEditing)
+                    {
+                        <p class="mvc-empty-note hidden" id="supply-all-removed-note">
+                            All items marked for removal. Click <strong>Save all items</strong> to confirm or <strong>Cancel</strong> to restore them.
+                        </p>
                     }
                 }
             </div>
 
-            @* Add New Supply Item Form *@
-            <form asp-controller="Supplies" asp-action="Add" method="post" class="add-item-row">
-                @Html.AntiForgeryToken()
-                <input name="name" placeholder="Add a new supply..." required />
-                <button type="submit" class="button">Add</button>
-            </form>
+            @* Validated Add New Supply Item Form (shown outside Edit mode so Cancel cleanly reverts edits) *@
+            @if (!Model.IsEditing)
+            {
+                <form asp-controller="Supplies" asp-action="Add" method="post" class="add-item-row">
+                    @Html.AntiForgeryToken()
+                    <input asp-for="NewItem.Name"
+                           placeholder="Add a new supply (e.g. Dog treats, Ear cleaner)..."
+                           maxlength="160"
+                           aria-label="New supply item name"
+                           required />
+                    <button type="submit" class="button">
+                        @await Html.PartialAsync("_Icon", ("plus", 16))
+                        Add
+                    </button>
+                </form>
+            }
 
-            @* Bulk Edit / Save Toolbar *@
-            <div class="supply-toolbar">
-                @if (Model.IsEditing)
-                {
-                    <form asp-controller="Supplies" asp-action="SaveRenames" method="post" id="supply-rename-form">
-                        @Html.AntiForgeryToken()
-                        <button type="submit" class="button outline-button edit-all-button">
-                            @await Html.PartialAsync("_Icon", ("check", 16))
-                            Save all items
-                        </button>
-                    </form>
-                }
-                else
-                {
-                    <a asp-controller="Supplies" asp-action="Index" asp-route-edit="true"
-                       class="button outline-button edit-all-button">
-                        @await Html.PartialAsync("_Icon", ("edit", 16))
-                        Edit items
-                    </a>
-                }
-            </div>
+            @* Inline Edit / Save / Cancel Toolbar *@
+            @if (Model.Items.Count > 0)
+            {
+                <div class="supply-toolbar mvc-supply-toolbar">
+                    @if (Model.IsEditing)
+                    {
+                        <form asp-controller="Supplies" asp-action="SaveEdits" method="post" id="supply-edit-form">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="button outline-button edit-all-button">
+                                @await Html.PartialAsync("_Icon", ("check", 16))
+                                Save all items
+                            </button>
+                        </form>
+                        <a asp-controller="Supplies" asp-action="Index" asp-route-edit="false"
+                           class="button outline-button">
+                            Cancel
+                        </a>
+                    }
+                    else
+                    {
+                        <a asp-controller="Supplies" asp-action="Index" asp-route-edit="true"
+                           class="button outline-button edit-all-button">
+                            @await Html.PartialAsync("_Icon", ("edit", 16))
+                            Edit items
+                        </a>
+                    }
+                </div>
+            }
         </section>
 
         @* Right Summary Progress Card *@
@@ -139,10 +221,136 @@
                 @await Html.PartialAsync("_Icon", ("bag", 42))
             </div>
             <h3>Supply List</h3>
-            <p>@($"{Model.BoughtCount} of {Model.TotalCount} essentials ready")</p>
-            <div class="mini-progress">
-                <span style="@($"width: {Model.ProgressPercent.ToString(System.Globalization.CultureInfo.InvariantCulture)}%;")"></span>
+            <p id="supply-summary-text">@($"{Model.BoughtCount} of {Model.TotalCount} essentials ready")</p>
+            <div class="mini-progress"
+                 id="supply-progress-track"
+                 role="progressbar"
+                 aria-valuemin="0"
+                 aria-valuemax="100"
+                 aria-valuenow="@Math.Round(Model.ProgressPercent)"
+                 aria-label="Supplies ready progress">
+                <span id="supply-progress-fill" style="@($"width: {Model.ProgressPercent.ToString(System.Globalization.CultureInfo.InvariantCulture)}%;")"></span>
+            </div>
+            <div class="mvc-supply-stats">
+                <span class="mvc-stat-pill bought" id="supply-stat-bought">@Model.BoughtCount Bought</span>
+                <span class="mvc-stat-pill low" id="supply-stat-low">@Model.LowCount Running low</span>
+                <span class="mvc-stat-pill needed" id="supply-stat-needed">@Model.NeededCount Needed</span>
             </div>
         </aside>
     </div>
 </div>
+
+@if (Model.IsEditing)
+{
+    @section Scripts {
+        <script>
+            (function () {
+                const listContainer = document.getElementById("supply-list-container");
+                if (!listContainer) return;
+
+                const countBadge = document.getElementById("supply-list-count");
+                const summaryText = document.getElementById("supply-summary-text");
+                const progressTrack = document.getElementById("supply-progress-track");
+                const progressFill = document.getElementById("supply-progress-fill");
+                const statBought = document.getElementById("supply-stat-bought");
+                const statLow = document.getElementById("supply-stat-low");
+                const statNeeded = document.getElementById("supply-stat-needed");
+                const allRemovedNote = document.getElementById("supply-all-removed-note");
+
+                function updateSummaryMetrics() {
+                    const activeRows = Array.from(listContainer.querySelectorAll("[data-supply-row]"))
+                        .filter((row) => row.dataset.deleted !== "true");
+
+                    const total = activeRows.length;
+                    let bought = 0;
+                    let low = 0;
+                    let needed = 0;
+
+                    activeRows.forEach((row) => {
+                        const status = row.dataset.currentStatus;
+                        if (status === "Bought") bought++;
+                        else if (status === "Low") low++;
+                        else needed++;
+                    });
+
+                    const percent = total > 0 ? Math.round((bought * 10000) / total) / 100 : 0;
+
+                    if (countBadge) {
+                        countBadge.textContent = `${bought}/${total}`;
+                        countBadge.setAttribute("aria-label", `${bought} of ${total} items bought`);
+                    }
+                    if (summaryText) summaryText.textContent = `${bought} of ${total} essentials ready`;
+                    if (progressTrack) progressTrack.setAttribute("aria-valuenow", String(Math.round(percent)));
+                    if (progressFill) progressFill.style.width = `${percent}%`;
+                    if (statBought) statBought.textContent = `${bought} Bought`;
+                    if (statLow) statLow.textContent = `${low} Running low`;
+                    if (statNeeded) statNeeded.textContent = `${needed} Needed`;
+                    if (allRemovedNote) allRemovedNote.classList.toggle("hidden", total > 0);
+                }
+
+                // Stage status change in edit mode (reverted if user clicks Cancel)
+                listContainer.addEventListener("click", (e) => {
+                    const statusBtn = e.target.closest("[data-stage-status]");
+                    if (statusBtn) {
+                        const row = statusBtn.closest("[data-supply-row]");
+                        if (!row) return;
+
+                        const statusEnum = statusBtn.dataset.stageStatus || "Needed";
+                        const statusKey = statusBtn.dataset.stageStatusKey || "needed";
+                        const statusLabel = statusBtn.dataset.stageStatusLabel || "Needed";
+
+                        row.dataset.currentStatus = statusEnum;
+                        row.classList.toggle("checked", statusEnum === "Bought");
+
+                        const hiddenStatus = row.querySelector("[data-staged-status]");
+                        if (hiddenStatus) hiddenStatus.value = statusEnum;
+
+                        const toggleBtn = row.querySelector("[data-status-toggle]");
+                        if (toggleBtn) {
+                            toggleBtn.classList.remove("needed", "bought", "low");
+                            toggleBtn.classList.add(statusKey);
+                            toggleBtn.setAttribute("aria-expanded", "false");
+                            const labelSpan = toggleBtn.querySelector("[data-status-label]");
+                            if (labelSpan) labelSpan.textContent = statusLabel;
+                        }
+
+                        const menu = row.querySelector("[data-status-menu]");
+                        if (menu) {
+                            menu.querySelectorAll("[data-stage-status]").forEach((optBtn) => {
+                                const isCurrent = optBtn === statusBtn;
+                                optBtn.classList.toggle("is-selected", isCurrent);
+                                optBtn.setAttribute("aria-checked", isCurrent ? "true" : "false");
+                                const checkIcon = optBtn.querySelector(".mvc-opt-check");
+                                if (checkIcon) checkIcon.classList.toggle("hidden", !isCurrent);
+                            });
+                            menu.classList.add("hidden");
+                        }
+
+                        row.classList.remove("menu-open");
+                        updateSummaryMetrics();
+                        return;
+                    }
+
+                    // Stage item removal in edit mode (reverted if user clicks Cancel)
+                    const removeBtn = e.target.closest("[data-stage-remove]");
+                    if (removeBtn) {
+                        const row = removeBtn.closest("[data-supply-row]");
+                        if (!row) return;
+
+                        row.dataset.deleted = "true";
+                        row.classList.add("hidden");
+
+                        const deletedInput = row.querySelector("[data-staged-deleted]");
+                        if (deletedInput) deletedInput.value = "true";
+
+                        // Remove required attribute so browser validation doesn't block saving a deleted item
+                        const nameInput = row.querySelector("[data-staged-name]");
+                        if (nameInput) nameInput.removeAttribute("required");
+
+                        updateSummaryMetrics();
+                    }
+                });
+            })();
+        </script>
+    }
+}

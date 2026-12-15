@@ -90,14 +90,55 @@
     const searchInput = document.getElementById("global-search-input");
     const searchClear = document.getElementById("global-search-clear");
     const searchResults = document.getElementById("global-search-results");
+    let closeGlobalSearch = () => {};
 
     if (searchBox && searchInput && searchResults) {
         let debounceTimer = null;
+        let activeAbortController = null;
+
+        const categoryOrder = ["Pets", "Health Records", "Supplies", "Places"];
+
+        const categoryIcons = {
+            "Pets": `<svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="8" cy="7" rx="2.3" ry="3"/><ellipse cx="16" cy="7" rx="2.3" ry="3"/><ellipse cx="4.5" cy="12" rx="2" ry="2.7"/><ellipse cx="19.5" cy="12" rx="2" ry="2.7"/><path d="M7 18c0-3 2.2-5 5-5s5 2 5 5c0 2-1.8 3-5 3s-5-1-5-3Z"/></svg>`,
+            "Health Records": `<svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4M17 3v4M3 10h18"/></svg>`,
+            "Supplies": `<svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 13H6L5 8Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></svg>`,
+            "Places": `<svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>`
+        };
+
+        const categoryToneClass = {
+            "Pets": "passport",
+            "Health Records": "health",
+            "Supplies": "supplies",
+            "Places": "places"
+        };
+
+        function cancelPendingSearch() {
+            if (debounceTimer !== null) {
+                window.clearTimeout(debounceTimer);
+                debounceTimer = null;
+            }
+            if (activeAbortController) {
+                activeAbortController.abort();
+                activeAbortController = null;
+            }
+        }
+
+        function updateClearButton() {
+            if (!searchClear) return;
+            const hasText = searchInput.value.length > 0;
+            searchClear.classList.toggle("hidden", !hasText);
+        }
 
         function hideResults() {
             searchResults.classList.add("hidden");
             searchResults.innerHTML = "";
+            searchInput.setAttribute("aria-expanded", "false");
         }
+
+        closeGlobalSearch = () => {
+            cancelPendingSearch();
+            hideResults();
+        };
 
         function escapeHtml(text) {
             const div = document.createElement("div");
@@ -105,32 +146,66 @@
             return div.innerHTML;
         }
 
-        function renderResults(items) {
+        function renderResults(items, queryText) {
             if (!items || items.length === 0) {
-                searchResults.innerHTML = "<p>No matching pets, supplies, or places found.</p>";
+                searchResults.innerHTML = `
+                    <div class="mvc-search-empty" role="status">
+                        <strong>No results found</strong>
+                        <small>No matching pets, health records, supplies, or places for “${escapeHtml(queryText)}”.</small>
+                    </div>
+                `;
                 searchResults.classList.remove("hidden");
+                searchInput.setAttribute("aria-expanded", "true");
                 return;
             }
 
-            searchResults.innerHTML = items.map((item) => {
-                const iconClass = item.category === "Supply List" ? "supplies" : "passport";
-                return `
-                    <a class="mvc-search-result-link" href="${escapeHtml(item.targetUrl)}">
-                        <span class="search-result-icon ${iconClass}" aria-hidden="true">★</span>
+            const grouped = new Map();
+            for (const item of items) {
+                const key = item.category || "Other";
+                if (!grouped.has(key)) grouped.set(key, []);
+                grouped.get(key).push(item);
+            }
+
+            const orderedCategories = [
+                ...categoryOrder.filter((cat) => grouped.has(cat)),
+                ...Array.from(grouped.keys()).filter((cat) => !categoryOrder.includes(cat))
+            ];
+
+            searchResults.innerHTML = orderedCategories.map((category) => {
+                const groupItems = grouped.get(category) || [];
+                const tone = categoryToneClass[category] || "passport";
+                const iconSvg = categoryIcons[category] || categoryIcons["Pets"];
+
+                const rowsHtml = groupItems.map((item) => `
+                    <a class="mvc-search-result-link" href="${escapeHtml(item.targetUrl)}" role="option" data-search-link>
+                        <span class="search-result-icon ${tone}" aria-hidden="true">${iconSvg}</span>
                         <span>
                             <strong>${escapeHtml(item.title)}</strong>
                             <small>${escapeHtml(item.detail)}</small>
                         </span>
-                        <em>${escapeHtml(item.category)}</em>
+                        <em>${escapeHtml(category)}</em>
                     </a>
+                `).join("");
+
+                return `
+                    <div class="mvc-search-group" role="group" aria-label="${escapeHtml(category)}">
+                        <div class="mvc-search-group-header">
+                            <span>${escapeHtml(category)}</span>
+                            <span class="mvc-search-group-count">${groupItems.length}</span>
+                        </div>
+                        ${rowsHtml}
+                    </div>
                 `;
             }).join("");
 
             searchResults.classList.remove("hidden");
+            searchInput.setAttribute("aria-expanded", "true");
         }
 
-        searchInput.addEventListener("input", () => {
-            window.clearTimeout(debounceTimer);
+        function scheduleSearch() {
+            cancelPendingSearch();
+            updateClearButton();
+
             const q = searchInput.value.trim();
             if (!q) {
                 hideResults();
@@ -138,32 +213,55 @@
             }
 
             debounceTimer = window.setTimeout(async () => {
+                debounceTimer = null;
+                activeAbortController = new AbortController();
+                const signal = activeAbortController.signal;
+
                 try {
                     const res = await fetch(`/Search/Query?q=${encodeURIComponent(q)}`, {
-                        headers: { "Accept": "application/json" }
+                        headers: { "Accept": "application/json" },
+                        signal
                     });
-                    if (!res.ok) return;
+                    if (!res.ok || signal.aborted) return;
                     const data = await res.json();
-                    renderResults(data);
-                } catch {
-                    // Ignore transient network errors
+                    if (signal.aborted) return;
+                    renderResults(data, q);
+                } catch (err) {
+                    if (err && err.name === "AbortError") return;
                 }
-            }, 220);
+            }, 260);
+        }
+
+        searchInput.addEventListener("input", scheduleSearch);
+        searchInput.addEventListener("focus", () => {
+            if (searchInput.value.trim() && searchResults.innerHTML.trim() === "") {
+                scheduleSearch();
+            }
+        });
+
+        searchResults.addEventListener("click", (e) => {
+            if (e.target.closest("[data-search-link]")) {
+                closeGlobalSearch();
+            }
         });
 
         if (searchClear) {
             searchClear.addEventListener("click", () => {
                 searchInput.value = "";
-                hideResults();
+                updateClearButton();
+                closeGlobalSearch();
                 searchInput.focus();
             });
         }
 
         document.addEventListener("click", (e) => {
             if (!searchBox.contains(e.target)) {
-                hideResults();
+                closeGlobalSearch();
             }
         });
+
+        window.addEventListener("beforeunload", cancelPendingSearch);
+        updateClearButton();
     }
 
     // ------------------------------------------------------------------------
@@ -299,6 +397,7 @@
 
     document.addEventListener("keydown", (e) => {
         if (e.key === "Escape") {
+            closeGlobalSearch();
             closeAllSupplyMenus();
             closeConfirmModal();
         }
@@ -316,5 +415,176 @@
         if (timeout > 0) {
             window.setTimeout(dismiss, timeout);
         }
+    });
+
+    // ------------------------------------------------------------------------
+    // 8. Two-Phase Midpoint 3D Card Flip Controller (Dashboard & Pet Passport)
+    // ------------------------------------------------------------------------
+    class CardFlipController {
+        constructor(options) {
+            this._triggerRoot = document.querySelector(options.triggerRootSelector);
+            this._wrapperSelector = options.wrapperSelector;
+            this._surfaceSelector = options.surfaceSelector;
+            this._syncSelectors = options.syncSelectors || [];
+            this._phaseDurationMs = options.phaseDurationMs || 200;
+            this._isFlipping = false;
+            this._flipDirection = "next";
+
+            this._flipClasses = [
+                "flip-idle",
+                "card-flip-out-next",
+                "card-flip-in-next",
+                "card-flip-out-previous",
+                "card-flip-in-previous"
+            ];
+
+            if (this._triggerRoot) {
+                this._triggerRoot.addEventListener("click", (e) => this._handleClick(e));
+            }
+        }
+
+        _handleClick(e) {
+            const link = e.target.closest("[data-book-flip-dir]");
+            if (!link) return;
+
+            e.preventDefault();
+            if (this._isFlipping) return;
+
+            const direction = link.dataset.bookFlipDir === "previous" ? "previous" : "next";
+            this.navigateWithFlipAsync(link.href, direction);
+        }
+
+        _waitForAnimation(element) {
+            return new Promise((resolve) => {
+                let settled = false;
+                const finish = () => {
+                    if (settled) return;
+                    settled = true;
+                    element.removeEventListener("animationend", onEnd);
+                    resolve();
+                };
+                const onEnd = (ev) => {
+                    if (ev.target === element) finish();
+                };
+                element.addEventListener("animationend", onEnd);
+                window.setTimeout(finish, this._phaseDurationMs + 90);
+            });
+        }
+
+        async _preloadImages(container) {
+            const images = Array.from(container.querySelectorAll("img"));
+            await Promise.all(
+                images.map((img) => {
+                    const src = img.getAttribute("src");
+                    if (!src) return Promise.resolve();
+                    const preloader = new Image();
+                    preloader.src = src;
+                    if (typeof preloader.decode === "function") {
+                        return preloader.decode().catch(() => {});
+                    }
+                    return Promise.resolve();
+                })
+            );
+        }
+
+        async _fetchNextDocument(targetUrl) {
+            const response = await fetch(targetUrl, {
+                credentials: "same-origin",
+                headers: { "X-Requested-With": "XMLHttpRequest" }
+            });
+            if (!response.ok) return null;
+
+            const html = await response.text();
+            const parsed = new DOMParser().parseFromString(html, "text/html");
+            const nextSurface = parsed.querySelector(this._surfaceSelector);
+            if (!nextSurface) return null;
+
+            await this._preloadImages(nextSurface);
+            return { parsed, nextSurface };
+        }
+
+        async navigateWithFlipAsync(targetUrl, direction) {
+            if (this._isFlipping) return;
+
+            const wrapper = document.querySelector(this._wrapperSelector);
+            const surface = document.querySelector(this._surfaceSelector);
+            if (!wrapper || !surface) {
+                window.location.href = targetUrl;
+                return;
+            }
+
+            this._isFlipping = true;
+            this._flipDirection = direction;
+
+            // Lock outer wrapper min-height so neighboring grid widgets never jump or shift
+            wrapper.style.minHeight = `${wrapper.offsetHeight}px`;
+
+            const outClass = direction === "previous" ? "card-flip-out-previous" : "card-flip-out-next";
+            const inClass = direction === "previous" ? "card-flip-in-previous" : "card-flip-in-next";
+
+            try {
+                // Phase 1 (Flip Out): rotate current card 0deg -> +-90deg while fetching next pet
+                surface.classList.remove(...this._flipClasses);
+                void surface.offsetWidth;
+                surface.classList.add(outClass);
+
+                const [nextData] = await Promise.all([
+                    this._fetchNextDocument(targetUrl),
+                    this._waitForAnimation(surface)
+                ]);
+
+                if (!nextData) {
+                    window.location.href = targetUrl;
+                    return;
+                }
+
+                // Midpoint Swap (held edge-on at +-90deg with animation-fill-mode: forwards):
+                // swap card DOM & companion widgets, then synchronously start Phase 2 before paint
+                surface.innerHTML = nextData.nextSurface.innerHTML;
+
+                for (const selector of this._syncSelectors) {
+                    const currentEl = document.querySelector(selector);
+                    const nextEl = nextData.parsed.querySelector(selector);
+                    if (currentEl && nextEl) {
+                        currentEl.replaceWith(nextEl);
+                    }
+                }
+
+                window.history.replaceState({}, "", targetUrl);
+
+                // Phase 2 (Flip In): rotate new card -+90deg -> 0deg smoothly
+                surface.classList.remove(outClass);
+                void surface.offsetWidth;
+                surface.classList.add(inClass);
+
+                await this._waitForAnimation(surface);
+
+                surface.classList.remove(...this._flipClasses);
+                surface.classList.add("flip-idle");
+            } catch {
+                window.location.href = targetUrl;
+            } finally {
+                wrapper.style.minHeight = "";
+                this._isFlipping = false;
+            }
+        }
+    }
+
+    // Dashboard Pet Passport Card Flip
+    new CardFlipController({
+        triggerRootSelector: "#dashboard-passport-flipper",
+        wrapperSelector: ".passport-stack",
+        surfaceSelector: "#dashboard-passport-flipper",
+        syncSelectors: [".overview-grid .calendar-card", ".overview-grid .vaccine-card"],
+        phaseDurationMs: 200
+    });
+
+    // Pet Passport Page Card Flip (active when not in edit mode)
+    new CardFlipController({
+        triggerRootSelector: ".passport-column",
+        wrapperSelector: "#passport-card-stage",
+        surfaceSelector: "#passport-card-flipper",
+        syncSelectors: [".pet-pager", "#health-record"],
+        phaseDurationMs: 200
     });
 })();

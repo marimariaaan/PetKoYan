@@ -189,19 +189,19 @@ public interface IGeocodingService
 
 ---
 
-### Member 3 — Dashboard Overview, Supply Checklist & Global Search (`track/dashboard-supplies`)
+### Member 3 — Dashboard Overview, Supply Checklist & Global Search (`track/dashboard-supplies`) — **MVC Completed**
 **Focus:** Inventory checklist CRUD, Dashboard home overview, and unified cross-app Global Search.
 
 #### Assigned Modules & Responsibilities
-- [ ] Implement `Services/SupplyService.cs` against `PetKoYanDbContext` (per-user CRUD, status transitions `Needed`/`Bought`/`Low`, default starter items for new accounts).
-- [ ] Implement `Services/SearchService.cs` searching across the user's pets, health records, supply items, and pet-friendly places (respecting admin vs. user scope) and returning `SearchResultItem` links.
-- [ ] Build `Components/Shared/GlobalSearch.razor` (debounced search bar, categorized dropdown results with icons, clear button, click-to-navigate to `/passport`, `/supplies`, or `/directory`, plus "No results found" empty state).
-- [ ] Build `Components/Pages/Supplies.razor` (`/supplies`):
-  * Interactive status dropdown menu (`Needed`, `Bought`, `Running low`) with outside-click/Escape close.
-  * Inline edit mode (rename/remove items), add new item form with validation, live progress bar (`bought / total`), and empty state.
-- [ ] Build `Components/Pages/Dashboard.razor` (`/dashboard`):
-  * Multi-pet passport flip card stack synced with `AppSessionState.ActivePetIndex`.
-  * Embedded `<CareCalendar />`, `<HealthRecordCard Editable="false" />`, and Supply List overview card with status badges.
+- [x] Implement `Services/SupplyService.cs` against `PetKoYanDbContext` (per-user CRUD, status transitions `Needed`/`Bought`/`Low`, validation, default starter items seeding via `EnsureStarterSuppliesAsync`).
+- [x] Implement `Services/SearchService.cs` searching across the user's pets, health records, supply items, and pet-friendly places (respecting admin vs. user scope) and returning categorized `SearchResultItem` links.
+- [x] Build `Views/Shared/_GlobalSearch.cshtml` + `Controllers/SearchController.cs` + debounced search UI in `wwwroot/js/app.js` (categorized dropdown results grouped by Pets / Health Records / Supplies / Places with category icons, clear button, Escape/outside-click close, request cancellation, and "No results found" empty state).
+- [x] Build `Controllers/SuppliesController.cs` + `Views/Supplies/Index.cshtml` (`/Supplies`):
+  * Interactive status dropdown menu (`Needed`, `Bought`, `Running low`) with outside-click/Escape close and selected state.
+  * Inline edit mode (rename/remove items + cancel), validated add new item form, live progress bar (`bought / total`) with status breakdown, and empty state with starter essentials seeding.
+- [x] Build `Controllers/DashboardController.cs` + `Views/Dashboard/Index.cshtml` (`/Dashboard`):
+  * Multi-pet passport flip card stack synced with `PetKoYan.ActivePetIndex` cookie & 3D flip animation (plus zero-pet safeguard).
+  * Embedded `_CareCalendar`, `_HealthRecordCard` (`Editable = false`), and Supply List overview card with color-coded status badges.
 
 #### Exclusive File Ownership
 * `Services/SupplyService.cs`

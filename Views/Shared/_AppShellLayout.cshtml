@@ -84,18 +84,7 @@
     <section class="main-panel">
         <header class="topbar">
             @* Live Global Search — queries GET /Search/Query?q=... via wwwroot/js/app.js *@
-            <div class="global-search" id="global-search-box">
-                @await Html.PartialAsync("_Icon", ("search", 20))
-                <input id="global-search-input"
-                       type="search"
-                       autocomplete="off"
-                       aria-label="Search journal"
-                       placeholder="@(isAdmin ? "Search map places..." : "Search pets, supplies, or places...")" />
-                <button type="button" class="button" id="global-search-clear" aria-label="Clear search">
-                    @await Html.PartialAsync("_Icon", ("close", 17))
-                </button>
-                <div class="search-results hidden" id="global-search-results" role="listbox"></div>
-            </div>
+            @await Html.PartialAsync("_GlobalSearch", isAdmin)
 
             @if (isAdmin)
             {

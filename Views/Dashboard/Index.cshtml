@@ -1,15 +1,16 @@
 @*
     Dashboard Overview View (Views/Dashboard/Index.cshtml)
     Rendered by DashboardController.Index() at GET /Dashboard.
-    Composes 4 cards: Pet Passport overview stack, Care Calendar partial,
-    Supply List overview card, and Health Record preview partial.
+    Composes 4 cards: Multi-Pet Passport flip card stack, Care Calendar partial,
+    Supply List overview card with status badges, and read-only Health Record preview partial.
 *@
 @model DashboardViewModel
 @{
     Layout = "_AppShellLayout";
     ViewData["Title"] = "Home";
     var pet = Model.ActivePet;
-    var petName = string.IsNullOrWhiteSpace(pet.Name) ? "Pet Name" : pet.Name;
+    var petName = pet is null || string.IsNullOrWhiteSpace(pet.Name) ? "Pet Name" : pet.Name;
+    var hasMultiplePets = Model.Pets.Count > 1;
 }
 
 <div class="overview-page">
@@ -18,59 +19,97 @@
     </div>
 
     <div class="overview-grid">
-        @* 1. Pet Passport Card Stack with Previous/Next Pager *@
+        @* 1. Multi-Pet Passport Flip Card Stack with Previous/Next Pager *@
         <div class="passport-stack">
-            <div class="passport-flipper flip-idle">
+            <div class="passport-flipper flip-idle" id="dashboard-passport-flipper">
                 <div class="overview-passport passport-front">
                     <span class="paw-clip">
                         @await Html.PartialAsync("_Icon", ("paw", 30))
                     </span>
-                    <img src="@pet.PhotoUrl" alt="@($"{petName}'s profile")" />
-                    <div>
-                        <span class="kicker">Pet Passport</span>
-                        <h2>@petName</h2>
-                        <dl>
-                            <div>
-                                <dt>Breed</dt>
-                                <dd>@(string.IsNullOrWhiteSpace(pet.Breed) ? "—" : pet.Breed)</dd>
-                            </div>
-                            <div>
-                                <dt>Weight</dt>
-                                <dd>@(string.IsNullOrWhiteSpace(pet.CurrentWeight) ? "—" : pet.CurrentWeight)</dd>
-                            </div>
-                            <div>
-                                <dt>Allergies</dt>
-                                <dd>@(string.IsNullOrWhiteSpace(pet.Allergies) ? "—" : pet.Allergies)</dd>
-                            </div>
-                        </dl>
-                        <a asp-controller="Passport"
-                           asp-action="Index"
-                           asp-route-petIndex="@Model.ActivePetIndex"
-                           class="open-link">
-                            Open Pet Passport →
-                        </a>
-                        <div class="dashboard-pager">
-                            <a asp-controller="Dashboard"
-                               asp-action="Index"
-                               asp-route-petIndex="@Model.PreviousPetIndex"
-                               asp-route-year="@Model.Calendar.Year"
-                               asp-route-month="@Model.Calendar.Month"
-                               class="button pager-button"
-                               aria-label="Previous pet">
-                                @await Html.PartialAsync("_Icon", ("left", 16))
-                            </a>
-                            <b>@($"{Model.ActivePetIndex + 1} / {Model.Pets.Count}")</b>
-                            <a asp-controller="Dashboard"
-                               asp-action="Index"
-                               asp-route-petIndex="@Model.NextPetIndex"
-                               asp-route-year="@Model.Calendar.Year"
-                               asp-route-month="@Model.Calendar.Month"
-                               class="button pager-button"
-                               aria-label="Next pet">
-                                @await Html.PartialAsync("_Icon", ("right", 16))
+
+                    @if (pet is null)
+                    {
+                        <img src="/assets/default-pet.svg" alt="Default pet placeholder" />
+                        <div>
+                            <span class="kicker">Pet Passport</span>
+                            <h2>No Pets Yet</h2>
+                            <p class="mvc-empty-note">Create your first pet passport to track vaccines, care dates, and details.</p>
+                            <a asp-controller="Passport" asp-action="Index" class="open-link">
+                                Create Pet Passport →
                             </a>
                         </div>
-                    </div>
+                    }
+                    else
+                    {
+                        <img src="@pet.PhotoUrl" alt="@($"{petName}'s profile")" />
+                        <div>
+                            <span class="kicker">Pet Passport</span>
+                            <h2>@petName</h2>
+                            <dl>
+                                <div>
+                                    <dt>Breed</dt>
+                                    <dd>@(string.IsNullOrWhiteSpace(pet.Breed) ? "—" : pet.Breed)</dd>
+                                </div>
+                                <div>
+                                    <dt>Weight</dt>
+                                    <dd>@(string.IsNullOrWhiteSpace(pet.CurrentWeight) ? "—" : pet.CurrentWeight)</dd>
+                                </div>
+                                <div>
+                                    <dt>Allergies</dt>
+                                    <dd>@(string.IsNullOrWhiteSpace(pet.Allergies) ? "—" : pet.Allergies)</dd>
+                                </div>
+                            </dl>
+                            <a asp-controller="Passport"
+                               asp-action="Index"
+                               asp-route-petIndex="@Model.ActivePetIndex"
+                               class="open-link">
+                                Open Pet Passport →
+                            </a>
+                            <div class="dashboard-pager" aria-label="Switch active pet passport">
+                                @if (hasMultiplePets)
+                                {
+                                    <a asp-controller="Dashboard"
+                                       asp-action="Index"
+                                       asp-route-petIndex="@Model.PreviousPetIndex"
+                                       asp-route-year="@Model.Calendar.Year"
+                                       asp-route-month="@Model.Calendar.Month"
+                                       data-book-flip-dir="previous"
+                                       class="button pager-button"
+                                       aria-label="Previous pet">
+                                        @await Html.PartialAsync("_Icon", ("left", 16))
+                                    </a>
+                                }
+                                else
+                                {
+                                    <button type="button" class="button pager-button" disabled aria-label="Previous pet">
+                                        @await Html.PartialAsync("_Icon", ("left", 16))
+                                    </button>
+                                }
+
+                                <b>@($"{Model.ActivePetIndex + 1} / {Model.Pets.Count}")</b>
+
+                                @if (hasMultiplePets)
+                                {
+                                    <a asp-controller="Dashboard"
+                                       asp-action="Index"
+                                       asp-route-petIndex="@Model.NextPetIndex"
+                                       asp-route-year="@Model.Calendar.Year"
+                                       asp-route-month="@Model.Calendar.Month"
+                                       data-book-flip-dir="next"
+                                       class="button pager-button"
+                                       aria-label="Next pet">
+                                        @await Html.PartialAsync("_Icon", ("right", 16))
+                                    </a>
+                                }
+                                else
+                                {
+                                    <button type="button" class="button pager-button" disabled aria-label="Next pet">
+                                        @await Html.PartialAsync("_Icon", ("right", 16))
+                                    </button>
+                                }
+                            </div>
+                        </div>
+                    }
                 </div>
             </div>
         </div>
@@ -78,28 +117,49 @@
         @* 2. Reusable Care Calendar Partial *@
         @await Html.PartialAsync("_CareCalendar", Model.Calendar)
 
-        @* 3. Supply List Summary Card *@
+        @* 3. Supply List Summary Card with Color-Coded Status Badges *@
         <a asp-controller="Supplies" asp-action="Index" class="overview-supplies paper-card">
             <span class="round-icon">
                 @await Html.PartialAsync("_Icon", ("bag", 20))
             </span>
             <div>
-                <span class="kicker">Inventory</span>
-                <h3>Supply List</h3>
-                <div class="overview-list">
-                    @foreach (var item in Model.Supplies)
-                    {
-                        var statusKey = item.Status.ToString().ToLowerInvariant();
-                        var iconName = item.Status == SupplyStatus.Bought ? "check"
-                                     : item.Status == SupplyStatus.Low ? "alert" : "close";
-                        <span class="supply-state-@statusKey">
-                            <span class="supply-icon @statusKey">
-                                @await Html.PartialAsync("_Icon", (iconName, 18))
-                            </span>
-                            @item.Name
-                        </span>
-                    }
+                <div class="mvc-overview-supplies-header">
+                    <div>
+                        <span class="kicker">Inventory</span>
+                        <h3>Supply List</h3>
+                    </div>
+                    <span class="mvc-overview-supply-count">
+                        @($"{Model.SupplyBoughtCount}/{Model.SupplyTotalCount} ready")
+                    </span>
                 </div>
+
+                @if (Model.Supplies.Count == 0)
+                {
+                    <p class="mvc-empty-note">No supplies tracked yet. Open Supply List to add essentials.</p>
+                }
+                else
+                {
+                    <div class="overview-list">
+                        @foreach (var item in Model.Supplies.Take(6))
+                        {
+                            var statusKey = item.Status.ToString().ToLowerInvariant();
+                            var statusLabel = DashboardViewModel.GetSupplyStatusLabel(item.Status);
+                            var iconName = item.Status == SupplyStatus.Bought ? "check"
+                                         : item.Status == SupplyStatus.Low ? "alert" : "close";
+                            <span class="supply-state-@statusKey mvc-overview-supply-row">
+                                <span class="supply-icon @statusKey">
+                                    @await Html.PartialAsync("_Icon", (iconName, 16))
+                                </span>
+                                <span class="mvc-overview-supply-name">@item.Name</span>
+                                <span class="mvc-status-badge @statusKey">@statusLabel</span>
+                            </span>
+                        }
+                        @if (Model.Supplies.Count > 6)
+                        {
+                            <small class="mvc-overview-more">+@(Model.Supplies.Count - 6) more items</small>
+                        }
+                    </div>
+                }
                 <span class="outline-button dashboard-open-button">Open in Supply List →</span>
             </div>
         </a>

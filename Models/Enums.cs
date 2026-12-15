@@ -9,7 +9,8 @@ public enum UserRole
 public enum HealthRecordStatus
 {
     Upcoming,
-    Completed
+    Completed,
+    Overdue
 }
 
 public enum SupplyStatus

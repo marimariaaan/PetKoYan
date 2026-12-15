@@ -25,23 +25,49 @@
             <h1>Pet Data</h1>
             <div class="passport-actions">
                 <div class="pet-pager" aria-label="Choose a pet passport">
-                    <a asp-controller="Passport"
-                       asp-action="Index"
-                       asp-route-petIndex="@Model.PreviousPetIndex"
-                       data-pager-dir="previous"
-                       class="button pager-button"
-                       aria-label="Previous pet">
-                        @await Html.PartialAsync("_Icon", ("left", 17))
-                    </a>
+                    @if (!Model.IsEditingPet && !Model.IsEditingHealth && Model.Pets.Count > 1)
+                    {
+                        <a asp-controller="Passport"
+                           asp-action="Index"
+                           asp-route-petIndex="@Model.PreviousPetIndex"
+                           data-book-flip-dir="previous"
+                           class="button pager-button"
+                           aria-label="Previous pet">
+                            @await Html.PartialAsync("_Icon", ("left", 17))
+                        </a>
+                    }
+                    else
+                    {
+                        <a asp-controller="Passport"
+                           asp-action="Index"
+                           asp-route-petIndex="@Model.PreviousPetIndex"
+                           class="button pager-button"
+                           aria-label="Previous pet">
+                            @await Html.PartialAsync("_Icon", ("left", 17))
+                        </a>
+                    }
                     <span>@($"Pet {Model.ActivePetIndex + 1} of {Model.Pets.Count}")</span>
-                    <a asp-controller="Passport"
-                       asp-action="Index"
-                       asp-route-petIndex="@Model.NextPetIndex"
-                       data-pager-dir="next"
-                       class="button pager-button"
-                       aria-label="Next pet">
-                        @await Html.PartialAsync("_Icon", ("right", 17))
-                    </a>
+                    @if (!Model.IsEditingPet && !Model.IsEditingHealth && Model.Pets.Count > 1)
+                    {
+                        <a asp-controller="Passport"
+                           asp-action="Index"
+                           asp-route-petIndex="@Model.NextPetIndex"
+                           data-book-flip-dir="next"
+                           class="button pager-button"
+                           aria-label="Next pet">
+                            @await Html.PartialAsync("_Icon", ("right", 17))
+                        </a>
+                    }
+                    else
+                    {
+                        <a asp-controller="Passport"
+                           asp-action="Index"
+                           asp-route-petIndex="@Model.NextPetIndex"
+                           class="button pager-button"
+                           aria-label="Next pet">
+                            @await Html.PartialAsync("_Icon", ("right", 17))
+                        </a>
+                    }
                 </div>
 
                 <form asp-controller="Passport" asp-action="CreatePet" method="post">
@@ -54,6 +80,8 @@
             </div>
         </div>
 
+        <div class="passport-book-stage" id="passport-card-stage">
+        <div class="card-flip-surface flip-idle" id="passport-card-flipper">
         <article class="passport-card flip-idle">
             <span class="paw-clip">
                 @await Html.PartialAsync("_Icon", ("paw", 34))
@@ -267,6 +295,8 @@
                 }
             </div>
         </article>
+        </div>
+        </div>
     </section>
 
     @* Right Sidebar: Editable Health Records Card *@
@@ -318,33 +348,7 @@
         }
     });
 
-    // 2. Use existing app.css 3D flip animations (flip-out-next / flip-in-next / flip-out-previous / flip-in-previous)
-    (function () {
-        const card = document.querySelector('.passport-card');
-        const dir = sessionStorage.getItem('petPagerDir');
-        if (card && dir) {
-            sessionStorage.removeItem('petPagerDir');
-            card.classList.remove('flip-idle');
-            card.classList.add(dir === 'previous' ? 'flip-in-previous' : 'flip-in-next');
-        }
-
-        document.querySelectorAll('[data-pager-dir]').forEach(link => {
-            link.addEventListener('click', function (e) {
-                if (!card) return;
-                e.preventDefault();
-                const targetUrl = this.href;
-                const direction = this.dataset.pagerDir || 'next';
-                sessionStorage.setItem('petPagerDir', direction);
-
-                card.classList.remove('flip-idle', 'flip-in-next', 'flip-in-previous');
-                card.classList.add(direction === 'previous' ? 'flip-out-previous' : 'flip-out-next');
-
-                setTimeout(() => { window.location.href = targetUrl; }, 320);
-            });
-        });
-    })();
-
-    // 3. Toggle between exact Birthday (date picker) and Estimated Age (text input)
+    // 2. Toggle between exact Birthday (date picker) and Estimated Age (text input)
     const toggleAgeBtn = document.getElementById('toggle-age-mode');
     const birthdayInput = document.getElementById('birthday-or-age-input');
     const birthdayLabel = document.getElementById('birthday-field-label');

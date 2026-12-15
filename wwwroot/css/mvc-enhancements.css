@@ -14,6 +14,23 @@ a.button {
     justify-content: center;
 }
 
+/* Keep sidebar navigation items & label left-aligned on desktop */
+.sidebar nav a.button {
+    display: flex;
+    justify-content: flex-start;
+    text-align: left;
+}
+
+.sidebar .nav-label {
+    text-align: left;
+}
+
+@media (max-width: 850px) {
+    .sidebar nav a.button {
+        justify-content: center;
+    }
+}
+
 .mvc-tab-link {
     display: grid !important;
     place-items: center;
@@ -26,7 +43,39 @@ a.button {
     font-weight: 800;
 }
 
-/* Global Search dropdown result links */
+/* Global Search grouped dropdown results & empty state */
+.mvc-search-clear.hidden {
+    display: none;
+}
+
+.mvc-search-group + .mvc-search-group {
+    border-top: 2px solid var(--line);
+}
+
+.mvc-search-group-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 14px 6px;
+    background: var(--cream);
+    color: var(--terracotta);
+    font: 800 10px/1 Quicksand, sans-serif;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.mvc-search-group-count {
+    min-width: 20px;
+    height: 18px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--yellow);
+    color: var(--dark-chocolate);
+    display: inline-grid;
+    place-items: center;
+    font-size: 10px;
+}
+
 .mvc-search-result-link {
     border: 0;
     border-bottom: 1px dashed var(--line);
@@ -38,12 +87,12 @@ a.button {
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
     gap: 11px;
-    padding: 12px 14px;
+    padding: 11px 14px;
     display: grid;
     text-decoration: none;
 }
 
-.mvc-search-result-link:last-child {
+.mvc-search-group .mvc-search-result-link:last-child {
     border-bottom: 0;
 }
 
@@ -55,6 +104,41 @@ a.button {
 .mvc-search-result-link > span:nth-child(2) {
     min-width: 0;
     display: grid;
+}
+
+.mvc-search-result-link strong,
+.mvc-search-result-link small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.search-result-icon.health {
+    background: var(--coral);
+    color: #fff;
+}
+
+.search-result-icon.places {
+    background: var(--teal);
+    color: #fff;
+}
+
+.mvc-search-empty {
+    padding: 18px 16px;
+    text-align: center;
+    display: grid;
+    gap: 4px;
+    color: var(--ink);
+}
+
+.mvc-search-empty strong {
+    font-size: 13px;
+    color: var(--terracotta);
+}
+
+.mvc-search-empty small {
+    font-size: 11px;
+    opacity: 0.78;
 }
 
 /* Care Calendar month navigation arrows & appointment links */
@@ -130,8 +214,285 @@ a.button {
     display: grid;
 }
 
-.status-options form button {
+.status-options form button,
+.status-options > button {
     width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.status-options form button.is-selected,
+.status-options > button.is-selected {
+    font-weight: 900;
+    box-shadow: inset 0 0 0 2px var(--dark-chocolate);
+}
+
+.mvc-opt-check.hidden,
+.supply-item.hidden {
+    display: none;
+}
+
+/* Member 3: Supplies validation, empty state, toolbar & status summary */
+.mvc-inline-validation {
+    margin: 0 0 14px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    border: 2px solid var(--coral);
+    background: #fff3ef;
+    color: var(--dark-chocolate);
+    font: 800 12px/1.4 Quicksand, sans-serif;
+}
+
+.mvc-supplies-empty {
+    padding: 24px 18px;
+    border: 2px dashed var(--line);
+    border-radius: 16px;
+    background: var(--cream);
+    text-align: center;
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+}
+
+.mvc-supplies-empty-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: var(--yellow);
+    color: var(--dark-chocolate);
+    display: grid;
+    place-items: center;
+    border: 2px solid var(--dark-chocolate);
+}
+
+.mvc-supplies-empty strong {
+    font-size: 15px;
+    color: var(--terracotta);
+}
+
+.mvc-supplies-empty p {
+    margin: 0 0 6px;
+    font-size: 12px;
+    opacity: 0.8;
+    max-width: 300px;
+}
+
+.mvc-supply-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.mvc-supply-stats {
+    margin-top: 14px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+}
+
+.mvc-stat-pill,
+.mvc-status-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font: 800 10px/1.2 Quicksand, sans-serif;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+}
+
+.mvc-stat-pill.bought,
+.mvc-status-badge.bought {
+    background: var(--sage);
+    color: #fff;
+}
+
+.mvc-stat-pill.low,
+.mvc-status-badge.low {
+    background: var(--yellow);
+    color: var(--dark-chocolate);
+}
+
+.mvc-stat-pill.needed,
+.mvc-status-badge.needed {
+    background: var(--coral);
+    color: #fff;
+}
+
+/* Member 3: Dashboard Supply Overview card badges & count */
+.mvc-overview-supplies-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.mvc-overview-supply-count {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--cream);
+    border: 2px solid var(--line);
+    color: var(--terracotta);
+    font: 800 11px/1 Quicksand, sans-serif;
+    white-space: nowrap;
+}
+
+.mvc-overview-supply-row {
+    display: grid !important;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+}
+
+.mvc-overview-supply-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mvc-overview-more {
+    display: block;
+    margin-top: 4px;
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--terracotta);
+}
+
+/* Automatic Overdue Health Appointment Status Badges & Calendar Highlights */
+.status.overdue {
+    color: #fff;
+    background: var(--coral);
+}
+
+.calendar-grid .overdue-day {
+    outline: 3px solid var(--coral);
+    outline-offset: -3px;
+}
+
+.calendar-grid .overdue-day:after {
+    background: var(--coral);
+}
+
+.calendar-appt-link.overdue {
+    border-color: var(--coral);
+    background: #fff3ef;
+}
+
+.calendar-appt-link.overdue:hover {
+    background: #ffe4dc;
+}
+
+.calendar-appt-badge {
+    justify-self: end;
+}
+
+.calendar-note.has-overdue {
+    background: rgba(217, 107, 82, 0.14);
+    color: var(--dark-chocolate);
+}
+
+.calendar-note.has-overdue span {
+    background: var(--coral);
+}
+
+/* Seamless, Jitter-Free Two-Phase 3D Card Flip (Dashboard & Pet Passport) */
+.passport-stack,
+.passport-book-stage {
+    perspective: 1650px;
+    perspective-origin: 50% 50%;
+    position: relative;
+    overflow: visible;
+}
+
+.passport-stack {
+    min-height: 382px;
+}
+
+.passport-book-stage {
+    min-height: 600px;
+}
+
+/* Keep fixed image dimensions stable so swapping pets never causes layout shifts */
+.overview-passport > img,
+.passport-card .polaroid img {
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+}
+
+/* GPU-composited flipping surface (animates transform & opacity only) */
+#dashboard-passport-flipper,
+.card-flip-surface {
+    transform-origin: center center;
+    transform-style: preserve-3d;
+    transform: translateZ(0);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    will-change: transform, opacity;
+}
+
+.card-flip-out-next {
+    animation: mvc-card-flip-out-next 0.20s ease-in forwards !important;
+}
+
+.card-flip-in-next {
+    animation: mvc-card-flip-in-next 0.21s ease-out forwards !important;
+}
+
+.card-flip-out-previous {
+    animation: mvc-card-flip-out-previous 0.20s ease-in forwards !important;
+}
+
+.card-flip-in-previous {
+    animation: mvc-card-flip-in-previous 0.21s ease-out forwards !important;
+}
+
+@keyframes mvc-card-flip-out-next {
+    0% {
+        transform: translateZ(0) rotateY(0deg);
+        opacity: 1;
+    }
+    100% {
+        transform: translateZ(0) rotateY(-90deg);
+        opacity: 0;
+    }
+}
+
+@keyframes mvc-card-flip-in-next {
+    0% {
+        transform: translateZ(0) rotateY(90deg);
+        opacity: 0;
+    }
+    100% {
+        transform: translateZ(0) rotateY(0deg);
+        opacity: 1;
+    }
+}
+
+@keyframes mvc-card-flip-out-previous {
+    0% {
+        transform: translateZ(0) rotateY(0deg);
+        opacity: 1;
+    }
+    100% {
+        transform: translateZ(0) rotateY(90deg);
+        opacity: 0;
+    }
+}
+
+@keyframes mvc-card-flip-in-previous {
+    0% {
+        transform: translateZ(0) rotateY(-90deg);
+        opacity: 0;
+    }
+    100% {
+        transform: translateZ(0) rotateY(0deg);
+        opacity: 1;
+    }
 }
 
 /* Keep hidden confirmation overlays closed despite the later base CSS rule */

@@ -1,7 +1,7 @@
 @*
     Reusable Care Calendar Partial (_CareCalendar.cshtml)
     Displays a month grid with Previous/Next month navigation, highlights today and
-    upcoming appointment days, and lists upcoming health appointments for the active pet.
+    upcoming/overdue appointment days, and lists pending health appointments for the active pet.
 *@
 @using System.Globalization
 @model CareCalendarViewModel
@@ -14,14 +14,42 @@
     var totalSlots = (int)Math.Ceiling((firstDayOfWeek + daysInMonth) / 7.0) * 7;
     var dayHeaders = new[] { "S", "M", "T", "W", "T", "F", "S" };
 
-    var appointmentDays = Model.UpcomingRecords
+    var monthRecords = Model.UpcomingRecords
         .Where(r => r.AppointmentDate.HasValue &&
                     r.AppointmentDate.Value.Year == Model.Year &&
                     r.AppointmentDate.Value.Month == Model.Month)
+        .ToList();
+
+    var appointmentDays = monthRecords
+        .Select(r => r.AppointmentDate!.Value.Day)
+        .ToHashSet();
+
+    var overdueDays = monthRecords
+        .Where(r => r.IsOverdue)
         .Select(r => r.AppointmentDate!.Value.Day)
         .ToHashSet();
 
     var passportHealthUrl = Url.Action("Index", "Passport", new { petIndex = Model.ActivePetIndex }) + "#health-record";
+
+    var overdueCount = Model.OverdueCount;
+    var upcomingCount = Model.PendingUpcomingCount;
+    string calendarSummary;
+    if (overdueCount > 0 && upcomingCount > 0)
+    {
+        calendarSummary = $"{overdueCount} overdue · {upcomingCount} upcoming health appointment{(upcomingCount == 1 ? "" : "s")}";
+    }
+    else if (overdueCount > 0)
+    {
+        calendarSummary = $"{overdueCount} overdue health appointment{(overdueCount == 1 ? "" : "s")}";
+    }
+    else if (upcomingCount > 0)
+    {
+        calendarSummary = $"{upcomingCount} upcoming health appointment{(upcomingCount == 1 ? "" : "s")}";
+    }
+    else
+    {
+        calendarSummary = $"Today is {now.ToString("MMMM", CultureInfo.InvariantCulture)} {now.Day}, {now.Year}";
+    }
 }
 
 <section class="paper-card calendar-card">
@@ -64,17 +92,18 @@
             bool inMonth = date >= 1 && date <= daysInMonth;
             bool isToday = inMonth && Model.Year == now.Year && Model.Month == now.Month && date == now.Day;
             bool hasAppt = inMonth && appointmentDays.Contains(date);
+            bool hasOverdue = inMonth && overdueDays.Contains(date);
 
             var classes = new List<string>();
             if (isToday) classes.Add("selected-day");
             if (!inMonth) classes.Add("muted-day");
-            if (hasAppt) classes.Add("appointment-day");
+            if (hasAppt) classes.Add(hasOverdue ? "appointment-day overdue-day" : "appointment-day");
 
             if (hasAppt)
             {
                 <a href="@passportHealthUrl"
                    class="calendar-day-cell @string.Join(" ", classes)"
-                   aria-label="@($"Open health appointments on {monthName} {date}")">
+                   aria-label="@($"Open {(hasOverdue ? "overdue" : "upcoming")} health appointments on {monthName} {date}")">
                     @date
                 </a>
             }
@@ -92,19 +121,19 @@
         <div class="calendar-appointments">
             @foreach (var appt in Model.UpcomingRecords)
             {
-                <a href="@passportHealthUrl" class="calendar-appt-link">
+                var effectiveStatus = appt.EffectiveStatus;
+                var statusClass = effectiveStatus.ToString().ToLowerInvariant();
+                <a href="@passportHealthUrl" class="calendar-appt-link @(appt.IsOverdue ? "overdue" : "")">
                     <span>@appt.AppointmentDate?.ToString("yyyy-MM-dd")</span>
                     <strong>@appt.Name</strong>
-                    @await Html.PartialAsync("_Icon", ("right", 14))
+                    <span class="status @statusClass calendar-appt-badge">@effectiveStatus</span>
                 </a>
             }
         </div>
     }
 
-    <div class="calendar-note">
+    <div class="calendar-note @(overdueCount > 0 ? "has-overdue" : "")">
         <span></span>
-        @(Model.UpcomingRecords.Count > 0
-            ? $"{Model.UpcomingRecords.Count} upcoming health appointment{(Model.UpcomingRecords.Count == 1 ? "" : "s")}"
-            : $"Today is {now.ToString("MMMM", CultureInfo.InvariantCulture)} {now.Day}, {now.Year}")
+        @calendarSummary
     </div>
 </section>

@@ -65,8 +65,12 @@
                             <div class="vaccine-actions">
                                 <select name="records[@i].Status" aria-label="Health record status">
                                     <option value="@HealthRecordStatus.Completed" selected="@(rec.Status == HealthRecordStatus.Completed)">Completed</option>
-                                    <option value="@HealthRecordStatus.Upcoming" selected="@(rec.Status == HealthRecordStatus.Upcoming)">Upcoming</option>
+                                    <option value="@HealthRecordStatus.Upcoming" selected="@(rec.Status != HealthRecordStatus.Completed)">Upcoming</option>
                                 </select>
+                                @if (rec.IsOverdue)
+                                {
+                                    <span class="status overdue" title="Past scheduled date — mark Completed or reschedule">Overdue</span>
+                                }
                                 <button type="button"
                                         class="delete-vaccine"
                                         aria-label="@($"Delete {(string.IsNullOrWhiteSpace(displayValue) ? "this" : displayValue)} record")"
@@ -122,7 +126,8 @@
                 @foreach (var rec in Model.Records)
                 {
                     var badgeLetter = !string.IsNullOrWhiteSpace(rec.Name) ? rec.Name[..1].ToUpperInvariant() : "V";
-                    var isCompleted = rec.Status == HealthRecordStatus.Completed;
+                    var effectiveStatus = rec.EffectiveStatus;
+                    var statusClass = effectiveStatus.ToString().ToLowerInvariant();
                     <div>
                         <span class="vax-icon">@badgeLetter</span>
                         <p>
@@ -133,8 +138,8 @@
                                 <small class="vax-provider">@rec.Provider</small>
                             }
                         </p>
-                        <span class="status @(isCompleted ? "completed" : "upcoming")">
-                            @rec.Status
+                        <span class="status @statusClass">
+                            @effectiveStatus
                         </span>
                     </div>
                 }
