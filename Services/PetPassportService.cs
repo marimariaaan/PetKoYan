@@ -71,14 +71,14 @@ public class PetPassportService : IPetPassportService
             return ServiceResult<PetPassport>.Fail("Pet passport not found.");
         }
 
-        existing.Name = updatedPet.Name.Trim();
-        existing.AnimalType = updatedPet.AnimalType.Trim();
-        existing.Breed = updatedPet.Breed.Trim();
-        existing.Birthday = updatedPet.Birthday.Trim();
-        existing.PetParent = updatedPet.PetParent.Trim();
-        existing.CurrentWeight = updatedPet.CurrentWeight.Trim();
-        existing.Allergies = updatedPet.Allergies.Trim();
-        existing.Notes = updatedPet.Notes.Trim();
+        existing.Name = updatedPet.Name?.Trim() ?? string.Empty;
+        existing.AnimalType = updatedPet.AnimalType?.Trim() ?? string.Empty;
+        existing.Breed = updatedPet.Breed?.Trim() ?? string.Empty;
+        existing.Birthday = updatedPet.Birthday?.Trim() ?? string.Empty;
+        existing.PetParent = updatedPet.PetParent?.Trim() ?? string.Empty;
+        existing.CurrentWeight = updatedPet.CurrentWeight?.Trim() ?? string.Empty;
+        existing.Allergies = updatedPet.Allergies?.Trim() ?? string.Empty;
+        existing.Notes = updatedPet.Notes?.Trim() ?? string.Empty;
 
         if (!string.IsNullOrWhiteSpace(updatedPet.PhotoUrl))
         {

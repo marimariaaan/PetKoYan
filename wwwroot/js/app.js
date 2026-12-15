@@ -226,12 +226,40 @@
     // ------------------------------------------------------------------------
     // 5. Auto-Submitting Photo Upload Inputs (Passport & Account)
     // ------------------------------------------------------------------------
+    function copyPetDetailsToPhotoForm(form) {
+        if (form.id !== "pet-photo-form") return;
+
+        const editForm = document.getElementById("pet-edit-form");
+        if (!editForm) return;
+
+        editForm.querySelectorAll("input[name], textarea[name]").forEach((source) => {
+            if (source.type === "hidden") return;
+
+            let target = Array.from(form.elements).find(
+                (element) => element.dataset.petDetail === source.name
+            );
+
+            if (!target) {
+                target = document.createElement("input");
+                target.type = "hidden";
+                target.dataset.petDetail = source.name;
+                form.appendChild(target);
+            }
+
+            target.name = `petDetails.${source.name}`;
+            target.value = source.value;
+        });
+    }
+
     document.querySelectorAll("[data-auto-submit]").forEach((fileInput) => {
         fileInput.addEventListener("change", () => {
             if (!fileInput.files || fileInput.files.length === 0) return;
             const formId = fileInput.getAttribute("data-auto-submit");
             const form = formId ? document.getElementById(formId) : fileInput.closest("form");
-            if (form) form.submit();
+            if (form) {
+                copyPetDetailsToPhotoForm(form);
+                form.submit();
+            }
         });
     });
 

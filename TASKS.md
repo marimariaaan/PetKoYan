@@ -164,15 +164,15 @@ public interface IGeocodingService
 **Focus:** Multi-pet data CRUD, vaccination/health records management, and the interactive Care Calendar component.
 
 #### Assigned Modules & Responsibilities
-- [ ] Implement `Services/PetPassportService.cs` against `PetKoYanDbContext` with ownership verification (`pet.UserId == userId`), cascade deletion of health records, and monthly upcoming appointment queries.
-- [ ] Build `Components/Shared/CareCalendar.razor`:
+- [x] Implement `Services/PetPassportService.cs` against `PetKoYanDbContext` with ownership verification (`pet.UserId == userId`), cascade deletion of health records, and monthly upcoming appointment queries.
+- [x] Build `Components/Shared/CareCalendar.razor`:
   * Month/Year Previous & Next navigation (no longer locked to `DateTime.Now`).
   * Highlight today and appointment days; render clickable upcoming appointments list.
   * Emit `EventCallback<HealthRecord>` when an appointment is clicked so Dashboard and Passport can jump directly to it.
-- [ ] Build `Components/Shared/HealthRecordCard.razor`:
+- [x] Build `Components/Shared/HealthRecordCard.razor`:
   * Supports both `Editable="true"` (Passport view: inline edit, add record, delete confirmation, status dropdown) and `Editable="false"` (Dashboard preview card).
   * Empty state when a pet has 0 health records.
-- [ ] Build `Components/Pages/PetPassport.razor` (`/passport`):
+- [x] Build `Components/Pages/PetPassport.razor` (`/passport`):
   * Multi-pet pager with flip animation, Add Pet, and Remove Pet confirmation (disabled when 1 pet left).
   * Validated `<EditForm>` for pet details (explicit Save instead of writing to disk on every keystroke) + loading spinner during photo upload.
   * Calls `IMediaUploadService` for pet photo changes (and deletes old replaced photo).

@@ -73,28 +73,134 @@ public class PassportController : AppControllerBase
         return RedirectToAction(nameof(Index), new { petIndex = pets.Count - 1, editPet = true });
     }
 
-    /// <summary>POST /Passport/UpdatePet — Saves edited details for the selected pet.</summary>
+/// <summary>POST /Passport/UpdatePet — Saves edited details and optional new photo for the selected pet.</summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> UpdatePet(PetPassport pet, int petIndex = 0)
+    public async Task<IActionResult> UpdatePet(
+        PetPassport pet,
+        IFormFile? photo,
+        string? WeightValue,
+        string? WeightUnit,
+        int petIndex = 0)
     {
-        var result = await _petService.UpdatePetAsync(CurrentUserId, pet);
-        if (!result.Succeeded)
+        var user = await _authService.GetByIdAsync(CurrentUserId);
+        if (user is null) return RedirectToAction("Index", "Auth");
+
+        var pets = await _petService.GetPetsForUserAsync(CurrentUserId);
+        var existingPet = pets.FirstOrDefault(p => p.Id == pet.Id);
+        if (existingPet is null)
         {
-            SetToast("error", result.ErrorMessage ?? "Could not save pet details.");
+            SetToast("error", "Pet passport not found.");
+            return RedirectToAction(nameof(Index), new { petIndex });
+        }
+
+        // 1. Required fields: AnimalType (1-40 chars) & server-enforced PetParent
+        pet.AnimalType = pet.AnimalType?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(pet.AnimalType))
+        {
+            SetToast("error", "Animal type is required.");
+            return RedirectToAction(nameof(Index), new { petIndex, editPet = true });
+        }
+
+        pet.PetParent = user.OwnerName;
+        pet.Name = pet.Name?.Trim() ?? string.Empty;
+        pet.Breed = pet.Breed?.Trim() ?? string.Empty;
+        pet.Notes = pet.Notes?.Trim() ?? string.Empty;
+        pet.PhotoUrl = existingPet.PhotoUrl;
+
+        // 2. Birthday or Approximate Age validation (optional)
+        pet.Birthday = pet.Birthday?.Trim() ?? string.Empty;
+        if (!string.IsNullOrWhiteSpace(pet.Birthday))
+        {
+            if (DateOnly.TryParseExact(pet.Birthday, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dob))
+            {
+                if (dob < new DateOnly(1900, 1, 1) || dob > DateOnly.FromDateTime(DateTime.Today))
+                {
+                    SetToast("error", "Birthday must be a valid date between 01/01/1900 and today.");
+                    return RedirectToAction(nameof(Index), new { petIndex, editPet = true });
+                }
+                pet.Birthday = dob.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            }
+            // Otherwise keep the user's free-text approximate age (e.g., "10 months")
+        }
+
+        // 3. Weight validation: optional, numeric 0.01 - 1000 + kg/lbs unit
+        if (!string.IsNullOrWhiteSpace(WeightValue))
+        {
+            if (!decimal.TryParse(WeightValue, NumberStyles.Number, CultureInfo.InvariantCulture, out var numericWeight) ||
+                numericWeight < 0.01m || numericWeight > 1000m)
+            {
+                SetToast("error", "Weight must be between 0.01 and 1000.");
+                return RedirectToAction(nameof(Index), new { petIndex, editPet = true });
+            }
+
+            var unit = WeightUnit == "lbs" ? "lbs" : "kg";
+            pet.CurrentWeight = $"{numericWeight:0.##} {unit}";
         }
         else
         {
-            SetToast("success", "Pet passport details saved!");
+            pet.CurrentWeight = string.Empty;
         }
 
+        // 4. Normalize comma-separated allergies
+        if (!string.IsNullOrWhiteSpace(pet.Allergies))
+        {
+            var cleaned = pet.Allergies
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Distinct(StringComparer.OrdinalIgnoreCase);
+            pet.Allergies = string.Join(", ", cleaned);
+        }
+
+        // 5. Optional photo upload (only committed if DB update succeeds)
+        string? newPhotoUrl = null;
+        string oldPhotoUrl = existingPet.PhotoUrl;
+
+        if (photo is not null && photo.Length > 0)
+        {
+            var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".webp" };
+            var ext = Path.GetExtension(photo.FileName).ToLowerInvariant();
+            if (!allowedExtensions.Contains(ext) || photo.Length > 5 * 1024 * 1024)
+            {
+                SetToast("error", "Please upload a JPG, PNG, or WebP image under 5 MB.");
+                return RedirectToAction(nameof(Index), new { petIndex, editPet = true });
+            }
+
+            var upload = await _mediaUpload.SaveImageAsync(photo);
+            if (!upload.Succeeded || string.IsNullOrWhiteSpace(upload.Data))
+            {
+                SetToast("error", upload.ErrorMessage ?? "Photo upload failed.");
+                return RedirectToAction(nameof(Index), new { petIndex, editPet = true });
+            }
+
+            newPhotoUrl = upload.Data;
+            pet.PhotoUrl = newPhotoUrl;
+        }
+
+        var result = await _petService.UpdatePetAsync(CurrentUserId, pet);
+        if (!result.Succeeded)
+        {
+            if (newPhotoUrl is not null)
+                await _mediaUpload.DeleteImageIfLocalAsync(newPhotoUrl);
+
+            SetToast("error", result.ErrorMessage ?? "Could not save pet details.");
+            return RedirectToAction(nameof(Index), new { petIndex, editPet = true });
+        }
+
+        if (newPhotoUrl is not null)
+            await _mediaUpload.DeleteImageIfLocalAsync(oldPhotoUrl);
+
+        SetToast("success", "Pet passport details saved!");
         return RedirectToAction(nameof(Index), new { petIndex });
     }
 
     /// <summary>POST /Passport/UploadPhoto — Uploads a new pet photo and removes the old local file.</summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> UploadPhoto(long petId, int petIndex, IFormFile? photo)
+    public async Task<IActionResult> UploadPhoto(
+        long petId,
+        int petIndex,
+        IFormFile? photo,
+        PetPassport petDetails)
     {
         if (photo is null)
         {
@@ -118,8 +224,17 @@ public class PassportController : AppControllerBase
         }
 
         var oldPhoto = currentPet.PhotoUrl;
-        currentPet.PhotoUrl = upload.Data;
-        await _petService.UpdatePetAsync(CurrentUserId, currentPet);
+        petDetails.Id = petId;
+        petDetails.PhotoUrl = upload.Data;
+
+        var update = await _petService.UpdatePetAsync(CurrentUserId, petDetails);
+        if (!update.Succeeded)
+        {
+            await _mediaUpload.DeleteImageIfLocalAsync(upload.Data);
+            SetToast("error", update.ErrorMessage ?? "Could not save pet details.");
+            return RedirectToAction(nameof(Index), new { petIndex, editPet = true });
+        }
+
         await _mediaUpload.DeleteImageIfLocalAsync(oldPhoto);
 
         SetToast("success", "Pet photo updated!");

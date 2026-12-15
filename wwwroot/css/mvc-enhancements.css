@@ -122,12 +122,21 @@ a.button {
 }
 
 /* Supply status menu buttons inside <form> wrappers */
+.status-options.hidden {
+    display: none;
+}
+
 .status-options form {
     display: grid;
 }
 
 .status-options form button {
     width: 100%;
+}
+
+/* Keep hidden confirmation overlays closed despite the later base CSS rule */
+.confirmation-overlay.hidden {
+    display: none;
 }
 
 /* Confirmation dialog save button (non-destructive) */
