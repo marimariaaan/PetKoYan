@@ -1300,3 +1300,279 @@ a.button {
         height: 38px;
     }
 }
+
+/* ==========================================================================
+   Comprehensive Mobile Responsive Fixes (<= 768px & <= 520px)
+   Converts the cramped 76px side rail into a clean bottom navigation bar,
+   fixes dropdown positioning, stacks form grids, and prevents horizontal overflow.
+   ========================================================================== */
+html,
+body {
+    overflow-x: clip;
+}
+
+.main-panel,
+.content-area {
+    min-width: 0;
+}
+
+@media (max-width: 768px) {
+    /* Full-width content with bottom tab bar instead of a 76px side rail */
+    .app-shell {
+        grid-template-columns: 1fr !important;
+        min-height: 100dvh;
+    }
+
+    .sidebar {
+        position: fixed !important;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        top: auto !important;
+        z-index: 140;
+        width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+        background: var(--paper) !important;
+        border-top: 3px solid var(--yellow);
+        box-shadow: 0 -4px 18px rgba(90, 46, 37, 0.16);
+    }
+
+    .sidebar > .logo,
+    .sidebar .nav-label,
+    .sidebar-card {
+        display: none !important;
+    }
+
+    .sidebar nav {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center;
+        justify-content: space-between;
+        gap: 4px;
+        margin: 0 !important;
+        padding: 0 !important;
+        border-radius: 0 !important;
+        background: transparent !important;
+        min-height: 0 !important;
+        height: auto !important;
+    }
+
+    .sidebar .nav-items {
+        display: flex !important;
+        flex-direction: row !important;
+        flex: 1;
+        justify-content: space-around;
+        align-items: center;
+        gap: 2px;
+        margin: 0 !important;
+    }
+
+    .sidebar nav a.button {
+        flex: 1;
+        min-width: 0;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        gap: 3px;
+        padding: 6px 4px !important;
+        border-radius: 12px;
+        text-align: center;
+    }
+
+    .sidebar nav a.button span {
+        display: block !important;
+        font-size: 10px;
+        line-height: 1.1;
+        font-weight: 800;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 100%;
+    }
+
+    .sidebar #sidebar-logout-form {
+        flex-shrink: 0;
+        margin: 0 !important;
+    }
+
+    .sidebar .logout {
+        padding: 6px 8px !important;
+        margin: 0 !important;
+        font-size: 10px !important;
+        white-space: nowrap;
+        border-radius: 10px;
+    }
+
+    /* Extra bottom padding so content never hides behind the fixed bottom bar */
+    .content-area {
+        padding: 16px 14px calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+
+    /* Clean, non-overflowing topbar */
+    .topbar {
+        height: auto !important;
+        min-height: 64px;
+        padding: 10px 12px !important;
+        gap: 8px;
+    }
+
+    .global-search {
+        min-width: 0;
+        flex: 1;
+        width: auto !important;
+    }
+
+    .global-search input {
+        min-width: 0;
+        font-size: 14px;
+    }
+
+    /* Keep Search & Notification dropdowns nicely framed inside the viewport */
+    .search-results,
+    .notif-dropdown {
+        position: fixed !important;
+        left: 12px !important;
+        right: 12px !important;
+        top: 66px !important;
+        width: auto !important;
+        max-width: none !important;
+        max-height: 65dvh;
+        z-index: 180;
+    }
+
+    /* Toast banner spans cleanly across mobile top */
+    .mvc-toast {
+        left: 12px;
+        right: 12px;
+        top: 12px;
+        max-width: none;
+    }
+
+    /* Prevent horizontal overflow on cards & grids */
+    .paper-card,
+    .passport-card,
+    .overview-passport,
+    .account-card,
+    .shopping-note,
+    .venue-card {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    /* Health records: comfortable wrapping on mobile */
+    .vaccine-list > div,
+    .vax-record-row {
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    .vaccine-fields {
+        min-width: 0;
+        flex: 1 1 180px;
+    }
+
+    .vaccine-fields .venue-card-footer {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 8px;
+    }
+
+    .vaccine-actions {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+    .vaccine-sticker-card,
+    .vaccine-sticker-card img {
+        max-width: 100%;
+    }
+
+    /* Map directory: comfortable height for mobile scrolling */
+    .map-card {
+        min-height: 280px;
+        height: 320px;
+    }
+
+    .directory-filters {
+        flex-wrap: wrap;
+    }
+
+    /* Sticker Studio & Confirmation modals */
+    .sticker-studio-dialog,
+    .sticker-lightbox-dialog,
+    .confirmation-dialog {
+        width: calc(100vw - 20px) !important;
+        max-width: none !important;
+        max-height: calc(100dvh - 24px);
+        padding: 16px !important;
+    }
+
+    .sticker-studio-controls {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .sticker-capture-btn,
+    .sticker-secondary-btn {
+        justify-content: center;
+        width: 100%;
+    }
+}
+
+@media (max-width: 520px) {
+    .detail-grid {
+        grid-template-columns: 1fr !important;
+        gap: 12px;
+    }
+
+    .pet-edit-actions {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+    }
+
+    .page-heading h1,
+    .feature-heading h1,
+    .directory-heading h1 {
+        font-size: 28px !important;
+    }
+
+    .paper-card {
+        padding: 18px 14px !important;
+    }
+
+    .passport-card,
+    .overview-passport {
+        padding: 34px 16px 22px !important;
+    }
+
+    .calendar-grid {
+        gap: 4px;
+    }
+
+    .calendar-grid button,
+    .calendar-grid .calendar-day-cell {
+        font-size: 12px;
+        padding: 6px 2px;
+    }
+
+    .sticker-preset-tab {
+        font-size: 11px;
+        padding: 7px 6px;
+    }
+
+    .booster-actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .booster-save-btn {
+        justify-content: center;
+        width: 100%;
+    }
+}
