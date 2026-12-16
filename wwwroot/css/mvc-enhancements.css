@@ -516,14 +516,14 @@ a.button {
 
 .mvc-empty-note {
     padding: 12px 4px;
-    font-size: 12px;
+    font-size: 14px;
     font-weight: 700;
-    opacity: 0.75;
+    opacity: 0.8;
 }
 
 .mvc-detail-address {
     margin-top: 6px;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 800;
     color: var(--terracotta);
 }
@@ -542,7 +542,7 @@ a.button {
     border-radius: 14px;
     border: 3px solid var(--yellow);
     box-shadow: 6px 7px 0 var(--dark-chocolate);
-    font: 800 13px Quicksand, sans-serif;
+    font: 800 14px Quicksand, sans-serif;
     animation: rise 0.25s ease-out;
 }
 
@@ -722,22 +722,22 @@ a.button {
 }
 
 .notif-dropdown-header strong {
-    font-size: 14px;
+    font-size: 15px;
     color: var(--dark-chocolate);
 }
 
 .notif-sub {
-    font-size: 11px;
+    font-size: 12.5px;
     font-weight: 700;
     color: var(--terracotta);
 }
 
 .notif-empty {
     padding: 18px 14px;
-    font-size: 12px;
+    font-size: 13.5px;
     font-weight: 700;
     color: var(--dark-chocolate);
-    opacity: 0.78;
+    opacity: 0.8;
     text-align: center;
 }
 
@@ -775,26 +775,26 @@ a.button {
 }
 
 .notif-item-main strong {
-    font-size: 13px;
+    font-size: 14.5px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
 .notif-item-main small {
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 700;
-    opacity: 0.85;
+    opacity: 0.88;
 }
 
 .notif-pet-tag {
     display: inline-block;
     width: fit-content;
-    padding: 1px 7px;
+    padding: 2px 8px;
     border-radius: 999px;
     background: #f4e6c8;
     color: var(--dark-chocolate);
-    font-size: 10px;
+    font-size: 11.5px;
     font-weight: 800;
 }
 
@@ -865,12 +865,12 @@ a.button {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    padding: 4px 10px;
+    padding: 6px 12px;
     border-radius: 999px;
     border: 1.5px solid var(--line);
     background: #fff;
     color: var(--dark-chocolate);
-    font: 800 11px Quicksand, sans-serif;
+    font: 800 13px Quicksand, sans-serif;
     text-decoration: none;
     cursor: pointer;
     transition: background 0.15s ease, transform 0.15s ease;
@@ -913,11 +913,275 @@ a.button {
     border: 1px solid var(--line);
 }
 
+/* Aesthetic die-cut vaccine sticker / certificate card (preserves 2.4:1 sticker or 4:3 certificate ratio) */
+.vax-sticker-display,
+.sticker-edit-section {
+    margin-top: 8px;
+}
+
+.vaccine-sticker-card {
+    position: relative;
+    display: inline-block;
+    width: fit-content;
+    max-width: 236px;
+    padding: 4px;
+    border: 2px solid var(--line);
+    border-radius: 10px;
+    background: #fff;
+    box-shadow: 3px 4px 0 rgba(90, 46, 37, 0.22);
+    transform: rotate(-0.8deg);
+    cursor: pointer;
+    overflow: hidden;
+    transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.vaccine-sticker-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(125deg, rgba(255, 255, 255, 0.22) 0%, transparent 42%);
+    pointer-events: none;
+}
+
+.vaccine-sticker-card:hover {
+    transform: rotate(0deg) translateY(-2px);
+    box-shadow: 4px 6px 0 rgba(90, 46, 37, 0.3);
+}
+
+.vaccine-sticker-card img {
+    display: block;
+    width: 100%;
+    max-width: 224px;
+    max-height: 172px;
+    height: auto;
+    object-fit: contain;
+    border-radius: 6px;
+}
+
+/* Format switcher pills (Vaccine Sticker vs Certificate of Vaccination) */
+.sticker-preset-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 4px;
+    border-radius: 12px;
+    background: #f6ebd1;
+    border: 2px solid var(--line);
+}
+
+.sticker-preset-tab {
+    padding: 9px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--dark-chocolate);
+    font: 800 13.5px Quicksand, sans-serif;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.sticker-preset-tab.active {
+    background: var(--terracotta);
+    color: #fff;
+    box-shadow: 0 2px 0 var(--dark-chocolate);
+}
+
+/* Sticker Studio Modal (Live Camera + 2.4:1 Cropper) */
+.sticker-studio-dialog {
+    background: var(--paper);
+    border: 4px solid var(--yellow);
+    border-radius: 20px;
+    box-shadow: 8px 10px 0 var(--dark-chocolate);
+    width: min(560px, calc(100vw - 28px));
+    max-height: calc(100vh - 36px);
+    overflow-y: auto;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.sticker-studio-sub {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--terracotta);
+    margin-top: 2px;
+}
+
+.sticker-studio-error {
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 2px solid var(--coral);
+    background: #fff0ed;
+    color: #8c2a1e;
+    font-size: 13.5px;
+    font-weight: 700;
+}
+
+.sticker-studio-error.hidden,
+.sticker-camera-stage.hidden,
+.sticker-crop-stage.hidden {
+    display: none;
+}
+
+.sticker-video-shell {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    border-radius: 14px;
+    overflow: hidden;
+    background: #231612;
+    border: 3px solid var(--dark-chocolate);
+}
+
+.sticker-video-shell video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.sticker-guide-overlay {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+}
+
+.sticker-guide-frame {
+    position: relative;
+    width: 86%;
+    aspect-ratio: 2.4 / 1;
+    border-radius: 10px;
+    border: 2px dashed rgba(255, 255, 255, 0.9);
+    box-shadow: 0 0 0 9999px rgba(35, 22, 18, 0.62);
+    display: grid;
+    place-items: end center;
+    padding-bottom: 6px;
+    transition: width 0.2s ease, aspect-ratio 0.2s ease;
+}
+
+.sticker-guide-frame.is-certificate {
+    width: 72%;
+    aspect-ratio: 4 / 3;
+}
+
+.guide-corner {
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    border-color: var(--yellow);
+    border-style: solid;
+}
+
+.guide-corner.tl { top: -2px; left: -2px; border-width: 4px 0 0 4px; border-top-left-radius: 8px; }
+.guide-corner.tr { top: -2px; right: -2px; border-width: 4px 4px 0 0; border-top-right-radius: 8px; }
+.guide-corner.bl { bottom: -2px; left: -2px; border-width: 0 0 4px 4px; border-bottom-left-radius: 8px; }
+.guide-corner.br { bottom: -2px; right: -2px; border-width: 0 4px 4px 0; border-bottom-right-radius: 8px; }
+
+.guide-label {
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: rgba(35, 22, 18, 0.72);
+    color: #fff;
+    font: 800 11px Quicksand, sans-serif;
+}
+
+.sticker-crop-frame-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+
+#sticker-crop-canvas {
+    width: 100%;
+    aspect-ratio: 2.4 / 1;
+    border-radius: 12px;
+    border: 4px solid #fff;
+    outline: 2px dashed var(--terracotta);
+    box-shadow: 4px 5px 0 rgba(90, 46, 37, 0.25);
+    background: #fff;
+    cursor: grab;
+    touch-action: none;
+}
+
+#sticker-crop-canvas.is-certificate {
+    max-width: 390px;
+    aspect-ratio: 4 / 3;
+}
+
+#sticker-crop-canvas:active {
+    cursor: grabbing;
+}
+
+.sticker-crop-tip {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--dark-chocolate);
+    opacity: 0.82;
+}
+
+.sticker-crop-sliders {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.sticker-zoom-label {
+    flex: 1;
+    min-width: 160px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font: 800 13.5px Quicksand, sans-serif;
+    color: var(--dark-chocolate);
+}
+
+.sticker-zoom-label input[type="range"] {
+    flex: 1;
+    accent-color: var(--terracotta);
+}
+
+.sticker-studio-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 4px;
+}
+
+.sticker-capture-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 10px 16px;
+    border-radius: 12px;
+    background: var(--terracotta);
+    color: #fff;
+    font: 800 14px Quicksand, sans-serif;
+    box-shadow: 0 4px 0 var(--dark-chocolate);
+}
+
+.sticker-secondary-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 14px;
+    border-radius: 12px;
+    border: 2px solid var(--line);
+    background: #fff;
+    color: var(--dark-chocolate);
+    font: 800 13.5px Quicksand, sans-serif;
+}
+
 .sticker-remove-link {
     background: transparent;
     border: 0;
     color: var(--coral);
-    font: 800 11px Quicksand, sans-serif;
+    font: 800 13px Quicksand, sans-serif;
     cursor: pointer;
     padding: 2px 6px;
     text-decoration: underline;
@@ -984,10 +1248,10 @@ a.button {
 }
 
 .booster-hint {
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 700;
     color: #2f5b3f;
-    line-height: 1.4;
+    line-height: 1.45;
 }
 
 .booster-fields {
@@ -999,11 +1263,11 @@ a.button {
 .booster-fields input,
 .booster-fields select {
     width: 100%;
-    padding: 8px 10px;
+    padding: 9px 12px;
     border-radius: 10px;
     border: 2px solid var(--line);
     background: #fff;
-    font: 700 12px Quicksand, sans-serif;
+    font: 700 14px Quicksand, sans-serif;
     color: var(--ink);
 }
 
@@ -1018,11 +1282,11 @@ a.button {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 8px 14px;
+    padding: 9px 15px;
     border-radius: 10px;
     background: var(--sage);
     color: #fff;
-    font: 800 12px Quicksand, sans-serif;
+    font: 800 13.5px Quicksand, sans-serif;
     box-shadow: 0 3px 0 var(--dark-chocolate);
 }
 
@@ -1034,5 +1298,514 @@ a.button {
     .notif-bell-btn {
         width: 38px;
         height: 38px;
+    }
+}
+
+/* ==========================================================================
+   Comprehensive Mobile Responsive Fixes (<= 768px & <= 520px)
+   Converts the cramped 76px side rail into a clean bottom navigation bar,
+   fixes dropdown positioning, stacks form grids, and prevents horizontal overflow.
+   ========================================================================== */
+html,
+body {
+    overflow-x: clip;
+}
+
+.main-panel,
+.content-area {
+    min-width: 0;
+}
+
+@media (max-width: 768px) {
+    /* Full-width content with bottom tab bar instead of a 76px side rail */
+    .app-shell {
+        grid-template-columns: 1fr !important;
+        min-height: 100dvh;
+    }
+
+    .sidebar {
+        position: fixed !important;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        top: auto !important;
+        z-index: 140;
+        width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+        background: var(--paper) !important;
+        border-top: 3px solid var(--yellow);
+        box-shadow: 0 -4px 18px rgba(90, 46, 37, 0.16);
+    }
+
+    .sidebar > .logo,
+    .sidebar .nav-label,
+    .sidebar-card {
+        display: none !important;
+    }
+
+    .sidebar nav {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center;
+        justify-content: space-between;
+        gap: 4px;
+        margin: 0 !important;
+        padding: 0 !important;
+        border-radius: 0 !important;
+        background: transparent !important;
+        min-height: 0 !important;
+        height: auto !important;
+    }
+
+    .sidebar .nav-items {
+        display: flex !important;
+        flex-direction: row !important;
+        flex: 1;
+        justify-content: space-around;
+        align-items: center;
+        gap: 2px;
+        margin: 0 !important;
+    }
+
+    .sidebar nav a.button {
+        flex: 1;
+        min-width: 0;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        gap: 3px;
+        padding: 6px 4px !important;
+        border-radius: 12px;
+        text-align: center;
+    }
+
+    .sidebar nav a.button span {
+        display: block !important;
+        font-size: 11.5px;
+        line-height: 1.15;
+        font-weight: 800;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 100%;
+    }
+
+    .sidebar #sidebar-logout-form {
+        flex-shrink: 0;
+        margin: 0 !important;
+    }
+
+    .sidebar .logout {
+        padding: 7px 9px !important;
+        margin: 0 !important;
+        font-size: 11.5px !important;
+        white-space: nowrap;
+        border-radius: 10px;
+    }
+
+    /* Extra bottom padding so content never hides behind the fixed bottom bar */
+    .content-area {
+        padding: 16px 14px calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+
+    /* Clean, non-overflowing topbar */
+    .topbar {
+        height: auto !important;
+        min-height: 64px;
+        padding: 10px 12px !important;
+        gap: 8px;
+    }
+
+    .global-search {
+        min-width: 0;
+        flex: 1;
+        width: auto !important;
+    }
+
+    .global-search input {
+        min-width: 0;
+        font-size: 14px;
+    }
+
+    /* Keep Search & Notification dropdowns nicely framed inside the viewport */
+    .search-results,
+    .notif-dropdown {
+        position: fixed !important;
+        left: 12px !important;
+        right: 12px !important;
+        top: 66px !important;
+        width: auto !important;
+        max-width: none !important;
+        max-height: 65dvh;
+        z-index: 180;
+    }
+
+    /* Toast banner spans cleanly across mobile top */
+    .mvc-toast {
+        left: 12px;
+        right: 12px;
+        top: 12px;
+        max-width: none;
+    }
+
+    /* Prevent horizontal overflow on cards & grids */
+    .paper-card,
+    .passport-card,
+    .overview-passport,
+    .account-card,
+    .shopping-note,
+    .venue-card {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    /* Health records: comfortable wrapping on mobile */
+    .vaccine-list > div,
+    .vax-record-row {
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    .vaccine-fields {
+        min-width: 0;
+        flex: 1 1 180px;
+    }
+
+    .vaccine-fields .venue-card-footer {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 8px;
+    }
+
+    .vaccine-actions {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+    .vaccine-sticker-card,
+    .vaccine-sticker-card img {
+        max-width: 100%;
+    }
+
+    /* Map directory: comfortable height for mobile scrolling */
+    .map-card {
+        min-height: 280px;
+        height: 320px;
+    }
+
+    .directory-filters {
+        flex-wrap: wrap;
+    }
+
+    /* Sticker Studio & Confirmation modals */
+    .sticker-studio-dialog,
+    .sticker-lightbox-dialog,
+    .confirmation-dialog {
+        width: calc(100vw - 20px) !important;
+        max-width: none !important;
+        max-height: calc(100dvh - 24px);
+        padding: 16px !important;
+    }
+
+    .sticker-studio-controls {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .sticker-capture-btn,
+    .sticker-secondary-btn {
+        justify-content: center;
+        width: 100%;
+    }
+}
+
+@media (max-width: 520px) {
+    .detail-grid {
+        grid-template-columns: 1fr !important;
+        gap: 12px;
+    }
+
+    .pet-edit-actions {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+    }
+
+    .page-heading h1,
+    .feature-heading h1,
+    .directory-heading h1 {
+        font-size: 28px !important;
+    }
+
+    .paper-card {
+        padding: 18px 14px !important;
+    }
+
+    .passport-card,
+    .overview-passport {
+        padding: 34px 16px 22px !important;
+    }
+
+    .calendar-grid {
+        gap: 4px;
+    }
+
+    .calendar-grid button,
+    .calendar-grid .calendar-day-cell {
+        font-size: 13.5px;
+        padding: 6px 2px;
+    }
+
+    .sticker-preset-tab {
+        font-size: 12.5px;
+        padding: 8px 6px;
+    }
+
+    .booster-actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .booster-save-btn {
+        justify-content: center;
+        width: 100%;
+    }
+}
+
+/* ==========================================================================
+   Health Record Header Actions, Category/Status Filters & Single-Record Edit
+   ========================================================================== */
+.health-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.health-header-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.health-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.health-header-actions .inline-form {
+    margin: 0;
+}
+
+.health-pdf-btn,
+.health-add-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: 10px;
+    font: 800 13.5px Quicksand, sans-serif;
+    cursor: pointer;
+}
+
+.health-pdf-btn {
+    background: #fff;
+    color: var(--dark-chocolate);
+    border: 2px solid var(--line);
+}
+
+.health-pdf-btn:hover {
+    background: #fff6dc;
+}
+
+.health-add-btn {
+    background: var(--terracotta);
+    color: #fff;
+    border: 2px solid var(--dark-chocolate);
+    box-shadow: 0 3px 0 var(--dark-chocolate);
+}
+
+.health-filter-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 12px 0 14px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: #fff9ea;
+    border: 1.5px dashed var(--line);
+}
+
+.health-filter-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.health-filter-label {
+    font: 800 13px Quicksand, sans-serif;
+    color: var(--terracotta);
+    min-width: 48px;
+}
+
+.health-filter-pill {
+    padding: 5px 12px;
+    border-radius: 999px;
+    border: 1.5px solid var(--line);
+    background: #fff;
+    color: var(--dark-chocolate);
+    font: 800 13px Quicksand, sans-serif;
+    cursor: pointer;
+    transition: background 0.14s ease, color 0.14s ease;
+}
+
+.health-filter-pill:hover {
+    background: #fff2cc;
+}
+
+.health-filter-pill.active {
+    background: var(--dark-chocolate);
+    border-color: var(--dark-chocolate);
+    color: #fff;
+}
+
+.vax-record-row.hidden,
+.mvc-empty-note.hidden {
+    display: none !important;
+}
+
+.vax-vet {
+    display: block;
+    color: #2f5b3f;
+    font-weight: 800;
+}
+
+.vax-notes {
+    display: block;
+    opacity: 0.78;
+    font-style: italic;
+}
+
+.vax-record-editing {
+    background: #fffdf5 !important;
+    border: 2px solid var(--yellow) !important;
+    border-radius: 14px;
+    padding: 14px !important;
+}
+
+.single-record-edit-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.single-edit-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 10px;
+}
+
+.single-edit-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.single-edit-field.single-edit-full {
+    grid-column: 1 / -1;
+}
+
+.single-edit-field span {
+    font: 800 13px Quicksand, sans-serif;
+    color: var(--terracotta);
+}
+
+.single-edit-field input,
+.single-edit-field select {
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: 10px;
+    border: 2px solid var(--line);
+    background: #fff;
+    font: 700 14px Quicksand, sans-serif;
+    color: var(--ink);
+}
+
+.single-edit-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 4px;
+}
+
+.single-save-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 16px;
+    border-radius: 10px;
+    background: var(--terracotta);
+    color: #fff;
+    font: 800 13.5px Quicksand, sans-serif;
+    box-shadow: 0 3px 0 var(--dark-chocolate);
+}
+
+/* Global typography readability lift for small labels & metadata */
+.kicker {
+    font-size: 12.5px !important;
+}
+
+.detail-grid span,
+.allergies > span,
+.important-notes > span {
+    font-size: 13px !important;
+}
+
+.vaccine-list p strong {
+    font-size: 15.5px;
+}
+
+.vaccine-list p small {
+    font-size: 13px;
+}
+
+.vaccine-list .status {
+    font-size: 12.5px;
+}
+
+.calendar-appt-link span,
+.calendar-appt-link strong,
+.calendar-note {
+    font-size: 13px;
+}
+
+.single-delete-link {
+    margin-left: auto;
+}
+
+@media (max-width: 600px) {
+    .single-edit-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .health-header-actions {
+        width: 100%;
+    }
+
+    .health-pdf-btn,
+    .health-add-btn {
+        flex: 1;
+        justify-content: center;
     }
 }

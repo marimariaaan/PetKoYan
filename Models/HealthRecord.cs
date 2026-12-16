@@ -19,6 +19,9 @@ public class HealthRecord
     [MaxLength(200)]
     public string Provider { get; set; } = string.Empty;
 
+    [MaxLength(160)]
+    public string VeterinarianName { get; set; } = string.Empty;
+
     public HealthRecordStatus Status { get; set; } = HealthRecordStatus.Upcoming;
 
     [MaxLength(1000)]

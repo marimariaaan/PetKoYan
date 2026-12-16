@@ -90,5 +90,23 @@ public class HealthRecordEditItem
     public string Name { get; set; } = string.Empty;
     public string? AppointmentDate { get; set; }
     public string Provider { get; set; } = string.Empty;
+    public string VeterinarianName { get; set; } = string.Empty;
     public HealthRecordStatus Status { get; set; } = HealthRecordStatus.Upcoming;
+    public string Notes { get; set; } = string.Empty;
+}
+
+/// <summary>
+/// ViewModel for the printable Save-as-PDF Pet Health Record document.
+/// </summary>
+public class PrintHealthRecordViewModel
+{
+    public PetPassport Pet { get; set; } = new();
+    public int ActivePetIndex { get; set; }
+    public string OwnerName { get; set; } = string.Empty;
+    public string AgeDisplay { get; set; } = string.Empty;
+    public string CategoryFilter { get; set; } = "all";
+    public string StatusFilter { get; set; } = "all";
+    public string FilterSummary { get; set; } = "All health records";
+    public List<HealthRecord> Records { get; set; } = new();
+    public DateTime GeneratedAt { get; set; } = DateTime.Now;
 }

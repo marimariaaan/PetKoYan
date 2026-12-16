@@ -137,6 +137,7 @@ public class PetPassportService : IPetPassportService
             Name = string.IsNullOrWhiteSpace(record.Name) ? "New health record" : record.Name.Trim(),
             AppointmentDate = record.AppointmentDate,
             Provider = record.Provider?.Trim() ?? string.Empty,
+            VeterinarianName = record.VeterinarianName?.Trim() ?? string.Empty,
             Status = record.Status,
             Notes = record.Notes?.Trim() ?? string.Empty,
             StickerPhotoUrl = record.StickerPhotoUrl?.Trim() ?? string.Empty
@@ -161,6 +162,7 @@ public class PetPassportService : IPetPassportService
         existing.Name = string.IsNullOrWhiteSpace(record.Name) ? "Untitled record" : record.Name.Trim();
         existing.AppointmentDate = record.AppointmentDate;
         existing.Provider = record.Provider?.Trim() ?? string.Empty;
+        existing.VeterinarianName = record.VeterinarianName?.Trim() ?? string.Empty;
         existing.Status = record.Status;
         existing.Notes = record.Notes?.Trim() ?? string.Empty;
 

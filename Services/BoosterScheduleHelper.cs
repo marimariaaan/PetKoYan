@@ -170,6 +170,40 @@ public static partial class BoosterScheduleHelper
             _ => baseDate.AddYears(1)
         };
 
+    /// <summary>
+    /// Classifies a health record by name into a filterable category:
+    /// "deworming", "vaccine", "preventive", or "other".
+    /// </summary>
+    public static string ClassifyRecordCategory(string? name)
+    {
+        var lower = (name ?? string.Empty).Trim().ToLowerInvariant();
+        if (string.IsNullOrEmpty(lower)) return "other";
+
+        if (lower.Contains("deworm") || lower.Contains("worm") || lower.Contains("anthelmintic"))
+            return "deworming";
+
+        if (lower.Contains("flea") || lower.Contains("tick") || lower.Contains("heartworm") ||
+            lower.Contains("bravecto") || lower.Contains("nexgard") || lower.Contains("simparica") ||
+            lower.Contains("preventive"))
+            return "preventive";
+
+        if (lower.Contains("rabies") || lower.Contains("vaccin") || lower.Contains("vax") ||
+            lower.Contains("shot") || lower.Contains("booster") ||
+            lower.Contains("5-in-1") || lower.Contains("5 in 1") ||
+            lower.Contains("6-in-1") || lower.Contains("6 in 1") ||
+            lower.Contains("8-in-1") || lower.Contains("8 in 1") ||
+            lower.Contains("4-in-1") || lower.Contains("4 in 1") ||
+            lower.Contains("3-in-1") || lower.Contains("3 in 1") ||
+            lower.Contains("dhpp") || lower.Contains("dapp") ||
+            lower.Contains("parvo") || lower.Contains("distemper") ||
+            lower.Contains("fvrcp") || lower.Contains("tricat") ||
+            lower.Contains("bordetella") || lower.Contains("kennel") ||
+            lower.Contains("lepto"))
+            return "vaccine";
+
+        return "other";
+    }
+
     [GeneratedRegex(@"(\d+(?:\.\d+)?)\s*(days?|d|weeks?|wks?|w|months?|mos?|m|years?|yrs?|y)\b", RegexOptions.IgnoreCase)]
     private static partial Regex ApproximateAgeRegex();
 }

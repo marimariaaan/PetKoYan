@@ -1,0 +1,419 @@
+@model PrintHealthRecordViewModel
+@{
+    Layout = null;
+    var pet = Model.Pet;
+    var petName = string.IsNullOrWhiteSpace(pet.Name) ? "Unnamed Pet" : pet.Name;
+    var petPhoto = string.IsNullOrWhiteSpace(pet.PhotoUrl) ? "/assets/upload-placeholder.png" : pet.PhotoUrl;
+    var recordsWithStickers = Model.Records.Where(r => !string.IsNullOrWhiteSpace(r.StickerPhotoUrl)).ToList();
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@petName — Pet Health &amp; Vaccination Record (PetKo'Yan!)</title>
+    <style>
+        :root {
+            --ink: #3b2019;
+            --muted: #7a584e;
+            --accent: #c85a3a;
+            --yellow: #f0c954;
+            --cream: #fffaf0;
+            --line: #e4d2b8;
+            --sage: #3f7d58;
+            --coral: #c9473a;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            padding: 24px;
+            background: #f5ecdc;
+            color: var(--ink);
+            font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+            line-height: 1.45;
+        }
+
+        .print-toolbar {
+            max-width: 820px;
+            margin: 0 auto 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .toolbar-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 18px;
+            border-radius: 10px;
+            border: 2px solid var(--ink);
+            background: var(--accent);
+            color: #fff;
+            font-weight: 700;
+            font-size: 14px;
+            cursor: pointer;
+            text-decoration: none;
+        }
+
+        .toolbar-btn.secondary {
+            background: #fff;
+            color: var(--ink);
+        }
+
+        .sheet {
+            max-width: 820px;
+            margin: 0 auto;
+            background: #fff;
+            border: 2px solid var(--line);
+            border-radius: 16px;
+            padding: 32px 34px;
+            box-shadow: 0 10px 30px rgba(59, 32, 25, 0.08);
+        }
+
+        .sheet-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 16px;
+            padding-bottom: 18px;
+            border-bottom: 3px solid var(--yellow);
+        }
+
+        .brand {
+            font-size: 24px;
+            font-weight: 900;
+            color: var(--accent);
+            letter-spacing: -0.02em;
+        }
+
+        .doc-title {
+            margin: 4px 0 0;
+            font-size: 14px;
+            color: var(--muted);
+            font-weight: 700;
+        }
+
+        .doc-meta {
+            text-align: right;
+            font-size: 12px;
+            color: var(--muted);
+        }
+
+        .pet-summary {
+            display: grid;
+            grid-template-columns: 96px 1fr;
+            gap: 18px;
+            align-items: center;
+            margin: 22px 0;
+            padding: 16px;
+            background: var(--cream);
+            border: 1.5px solid var(--line);
+            border-radius: 12px;
+        }
+
+        .pet-summary img {
+            width: 96px;
+            height: 96px;
+            object-fit: cover;
+            border-radius: 10px;
+            border: 2px solid var(--line);
+            background: #fff;
+        }
+
+        .pet-summary h1 {
+            margin: 0 0 8px;
+            font-size: 22px;
+            color: var(--ink);
+        }
+
+        .pet-meta-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 8px 14px;
+            font-size: 12px;
+        }
+
+        .pet-meta-grid span {
+            display: block;
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--muted);
+            font-weight: 700;
+        }
+
+        .pet-meta-grid strong {
+            font-size: 13px;
+            color: var(--ink);
+        }
+
+        h2 {
+            margin: 22px 0 10px;
+            font-size: 16px;
+            color: var(--ink);
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 8px;
+        }
+
+        h2 small {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--muted);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+
+        th {
+            text-align: left;
+            padding: 10px;
+            background: var(--cream);
+            border-top: 2px solid var(--line);
+            border-bottom: 2px solid var(--line);
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--muted);
+        }
+
+        td {
+            padding: 9px 10px;
+            border-bottom: 1px solid #efe4d2;
+            vertical-align: top;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+        }
+
+        .badge.completed { background: #e6f4ea; color: var(--sage); }
+        .badge.upcoming { background: #fff3d1; color: #8c5a00; }
+        .badge.overdue { background: #fdecea; color: var(--coral); }
+
+        .notes-line {
+            display: block;
+            margin-top: 3px;
+            font-size: 12.5px;
+            color: var(--muted);
+        }
+
+        .stickers-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 14px;
+            margin-top: 12px;
+        }
+
+        .sticker-item {
+            border: 1.5px solid var(--line);
+            border-radius: 10px;
+            padding: 10px;
+            background: var(--cream);
+            break-inside: avoid;
+        }
+
+        .sticker-item img {
+            width: 100%;
+            max-height: 190px;
+            object-fit: contain;
+            border-radius: 6px;
+            background: #fff;
+            border: 1px solid var(--line);
+            display: block;
+            margin-bottom: 6px;
+        }
+
+        .sticker-item strong {
+            display: block;
+            font-size: 13.5px;
+        }
+
+        .sticker-item small {
+            font-size: 12.5px;
+            color: var(--muted);
+        }
+
+        .sheet-footer {
+            margin-top: 26px;
+            padding-top: 12px;
+            border-top: 1px dashed var(--line);
+            font-size: 11px;
+            color: var(--muted);
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        @@media print {
+            body {
+                background: #fff;
+                padding: 0;
+            }
+            .print-toolbar {
+                display: none !important;
+            }
+            .sheet {
+                border: 0;
+                box-shadow: none;
+                border-radius: 0;
+                padding: 0;
+                max-width: none;
+            }
+        }
+
+        @@media (max-width: 600px) {
+            body { padding: 12px; }
+            .sheet { padding: 18px 16px; }
+            .pet-summary { grid-template-columns: 1fr; }
+            .pet-meta-grid { grid-template-columns: 1fr 1fr; }
+            .stickers-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="print-toolbar">
+        <a href="@Url.Action("Index", "Passport", new { petIndex = Model.ActivePetIndex })#health-record" class="toolbar-btn secondary">
+            ← Back to Pet Passport
+        </a>
+        <button type="button" class="toolbar-btn" onclick="window.print()">
+            Save as PDF / Print
+        </button>
+    </div>
+
+    <article class="sheet">
+        <header class="sheet-header">
+            <div>
+                <div class="brand">PetKo‘Yan!</div>
+                <p class="doc-title">Pet Vaccination &amp; Health Record</p>
+            </div>
+            <div class="doc-meta">
+                <div><strong>Filter:</strong> @Model.FilterSummary</div>
+                <div>Generated: @Model.GeneratedAt.ToString("MMM dd, yyyy h:mm tt")</div>
+            </div>
+        </header>
+
+        <section class="pet-summary">
+            <img src="@petPhoto" alt="@petName" />
+            <div>
+                <h1>@petName</h1>
+                <div class="pet-meta-grid">
+                    <div>
+                        <span>Animal Type</span>
+                        <strong>@(string.IsNullOrWhiteSpace(pet.AnimalType) ? "—" : pet.AnimalType)</strong>
+                    </div>
+                    <div>
+                        <span>Breed</span>
+                        <strong>@(string.IsNullOrWhiteSpace(pet.Breed) ? "—" : pet.Breed)</strong>
+                    </div>
+                    <div>
+                        <span>Birthday / Age</span>
+                        <strong>@Model.AgeDisplay</strong>
+                    </div>
+                    <div>
+                        <span>Weight</span>
+                        <strong>@(string.IsNullOrWhiteSpace(pet.CurrentWeight) ? "—" : pet.CurrentWeight)</strong>
+                    </div>
+                    <div>
+                        <span>Pet Parent</span>
+                        <strong>@(string.IsNullOrWhiteSpace(Model.OwnerName) ? "—" : Model.OwnerName)</strong>
+                    </div>
+                    <div>
+                        <span>Allergies</span>
+                        <strong>@(string.IsNullOrWhiteSpace(pet.Allergies) ? "None recorded" : pet.Allergies)</strong>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <h2>
+            <span>Health &amp; Vaccination History (@Model.Records.Count)</span>
+            <small>@Model.FilterSummary</small>
+        </h2>
+
+        @if (Model.Records.Count == 0)
+        {
+            <p style="font-size:13px;color:var(--muted);">No health records match the selected filter.</p>
+        }
+        else
+        {
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width:15%;">Date</th>
+                        <th style="width:28%;">Vaccine / Treatment</th>
+                        <th style="width:22%;">Clinic / Hospital</th>
+                        <th style="width:20%;">Veterinarian</th>
+                        <th style="width:15%;">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var rec in Model.Records)
+                    {
+                        var eff = rec.EffectiveStatus;
+                        var cls = eff.ToString().ToLowerInvariant();
+                        <tr>
+                            <td>@(rec.AppointmentDate?.ToString("yyyy-MM-dd") ?? "—")</td>
+                            <td>
+                                <strong>@rec.Name</strong>
+                                @if (!string.IsNullOrWhiteSpace(rec.Notes))
+                                {
+                                    <span class="notes-line">@rec.Notes</span>
+                                }
+                            </td>
+                            <td>@(string.IsNullOrWhiteSpace(rec.Provider) ? "—" : rec.Provider)</td>
+                            <td>@(string.IsNullOrWhiteSpace(rec.VeterinarianName) ? "—" : rec.VeterinarianName)</td>
+                            <td><span class="badge @cls">@eff</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+
+        @if (recordsWithStickers.Count > 0)
+        {
+            <h2>
+                <span>Attached Vaccine Stickers &amp; Certificates (@recordsWithStickers.Count)</span>
+            </h2>
+            <div class="stickers-grid">
+                @foreach (var rec in recordsWithStickers)
+                {
+                    <div class="sticker-item">
+                        <img src="@rec.StickerPhotoUrl" alt="@($"{rec.Name} sticker")" />
+                        <strong>@rec.Name</strong>
+                        <small>
+                            @(rec.AppointmentDate?.ToString("yyyy-MM-dd") ?? "Date not set")
+                            @if (!string.IsNullOrWhiteSpace(rec.VeterinarianName))
+                            {
+                                @($" · {rec.VeterinarianName}")
+                            }
+                            @if (!string.IsNullOrWhiteSpace(rec.Provider))
+                            {
+                                @($" · {rec.Provider}")
+                            }
+                        </small>
+                    </div>
+                }
+            </div>
+        }
+
+        <footer class="sheet-footer">
+            <span>Exported from PetKo‘Yan! Digital Pet Passport</span>
+            <span>Choose "Save as PDF" in your browser's print dialog</span>
+        </footer>
+    </article>
+</body>
+</html>

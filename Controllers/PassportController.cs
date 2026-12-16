@@ -32,9 +32,9 @@ public class PassportController : AppControllerBase
         _mediaUpload = mediaUpload;
     }
 
-    /// <summary>GET /Passport?petIndex=0&amp;editPet=false&amp;editHealth=false</summary>
+    /// <summary>GET /Passport?petIndex=0&amp;editPet=false&amp;editRecordId=123</summary>
     [HttpGet]
-    public async Task<IActionResult> Index(int petIndex = 0, bool editPet = false, bool editHealth = false)
+    public async Task<IActionResult> Index(int petIndex = 0, bool editPet = false, bool editHealth = false, long? editRecordId = null)
     {
         var user = await PopulateAppShellAsync(_authService, "passport");
         if (user is null) return RedirectToAction("Index", "Auth");
@@ -48,7 +48,7 @@ public class PassportController : AppControllerBase
             Pets = pets,
             ActivePetIndex = safeIndex,
             IsEditingPet = editPet,
-            IsEditingHealth = editHealth,
+            IsEditingHealth = editHealth || editRecordId.HasValue,
             HealthCard = new HealthRecordCardViewModel
             {
                 PetId = activePet.Id,
@@ -58,7 +58,8 @@ public class PassportController : AppControllerBase
                 PetBirthday = activePet.Birthday,
                 Records = activePet.HealthRecords,
                 Editable = true,
-                IsEditing = editHealth
+                IsEditing = editHealth,
+                EditingRecordId = editRecordId
             }
         };
 
@@ -262,7 +263,7 @@ public class PassportController : AppControllerBase
         return RedirectToAction(nameof(Index), new { petIndex = Math.Max(0, petIndex - 1) });
     }
 
-    /// <summary>POST /Passport/AddHealthRecord — Appends a new blank health/vaccination record.</summary>
+    /// <summary>POST /Passport/AddHealthRecord — Appends a new blank health/vaccination record and opens only that record for editing.</summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> AddHealthRecord(long petId, int petIndex = 0)
@@ -273,15 +274,49 @@ public class PassportController : AppControllerBase
             Status = HealthRecordStatus.Upcoming
         });
 
-        if (!result.Succeeded)
+        if (!result.Succeeded || result.Data is null)
         {
             SetToast("error", result.ErrorMessage ?? "Could not add health record.");
+            return RedirectToAction(nameof(Index), new { petIndex });
         }
 
-        return RedirectToAction(nameof(Index), new { petIndex, editHealth = true });
+        return Redirect(Url.Action(nameof(Index), new { petIndex, editRecordId = result.Data.Id }) + "#health-record");
     }
 
-    /// <summary>POST /Passport/UpdateHealthRecords — Saves all inline health record edits at once.</summary>
+    /// <summary>POST /Passport/UpdateSingleHealthRecord — Saves edits for a single health/vaccination record.</summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateSingleHealthRecord(int petIndex, HealthRecordEditItem record)
+    {
+        DateOnly? parsedDate = null;
+        if (!string.IsNullOrWhiteSpace(record.AppointmentDate) &&
+            DateOnly.TryParse(record.AppointmentDate, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d))
+        {
+            parsedDate = d;
+        }
+
+        var result = await _petService.UpdateHealthRecordAsync(CurrentUserId, new HealthRecord
+        {
+            Id = record.Id,
+            Name = record.Name,
+            AppointmentDate = parsedDate,
+            Provider = record.Provider,
+            VeterinarianName = record.VeterinarianName,
+            Status = record.Status,
+            Notes = record.Notes
+        });
+
+        if (!result.Succeeded)
+        {
+            SetToast("error", result.ErrorMessage ?? "Could not save health record.");
+            return Redirect(Url.Action(nameof(Index), new { petIndex, editRecordId = record.Id }) + "#health-record");
+        }
+
+        SetToast("success", "Health record saved!");
+        return Redirect(Url.Action(nameof(Index), new { petIndex }) + "#health-record");
+    }
+
+    /// <summary>POST /Passport/UpdateHealthRecords — Saves all inline health record edits at once (legacy fallback).</summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> UpdateHealthRecords(
@@ -305,13 +340,15 @@ public class PassportController : AppControllerBase
                     Name = item.Name,
                     AppointmentDate = parsedDate,
                     Provider = item.Provider,
-                    Status = item.Status
+                    VeterinarianName = item.VeterinarianName,
+                    Status = item.Status,
+                    Notes = item.Notes
                 });
             }
         }
 
         SetToast("success", "Health records saved!");
-        return RedirectToAction(nameof(Index), new { petIndex });
+        return Redirect(Url.Action(nameof(Index), new { petIndex }) + "#health-record");
     }
 
     /// <summary>POST /Passport/DeleteHealthRecord — Deletes a single vaccination/appointment record.</summary>
@@ -329,11 +366,12 @@ public class PassportController : AppControllerBase
             SetToast("info", "Health record deleted.");
         }
 
-        return RedirectToAction(nameof(Index), new { petIndex, editHealth = true });
+        return Redirect(Url.Action(nameof(Index), new { petIndex }) + "#health-record");
     }
 
     /// <summary>
-    /// POST /Passport/UploadSticker — Uploads a scanned or existing vaccine sticker photo for a health record.
+    /// POST /Passport/UploadSticker — Uploads a scanned or cropped vaccine sticker photo for a health record.
+    /// Supports both standard form POSTs and AJAX fetch uploads from the Sticker Studio cropper.
     /// </summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
@@ -343,8 +381,11 @@ public class PassportController : AppControllerBase
         IFormFile? stickerPhoto,
         bool returnToEdit = true)
     {
+        var isAjax = string.Equals(Request.Headers["X-Requested-With"], "XMLHttpRequest", StringComparison.OrdinalIgnoreCase);
+
         if (stickerPhoto is null || stickerPhoto.Length == 0)
         {
+            if (isAjax) return BadRequest(new { ok = false, error = "Please scan or pick a vaccine sticker image." });
             SetToast("error", "Please scan or pick a vaccine sticker image.");
             return RedirectToAction(nameof(Index), new { petIndex, editHealth = returnToEdit });
         }
@@ -352,6 +393,7 @@ public class PassportController : AppControllerBase
         var upload = await _mediaUpload.SaveImageAsync(stickerPhoto);
         if (!upload.Succeeded || string.IsNullOrWhiteSpace(upload.Data))
         {
+            if (isAjax) return BadRequest(new { ok = false, error = upload.ErrorMessage ?? "Sticker photo upload failed." });
             SetToast("error", upload.ErrorMessage ?? "Sticker photo upload failed.");
             return RedirectToAction(nameof(Index), new { petIndex, editHealth = returnToEdit });
         }
@@ -360,6 +402,7 @@ public class PassportController : AppControllerBase
         if (!updated.Succeeded)
         {
             await _mediaUpload.DeleteImageIfLocalAsync(upload.Data);
+            if (isAjax) return BadRequest(new { ok = false, error = updated.ErrorMessage ?? "Could not attach sticker photo." });
             SetToast("error", updated.ErrorMessage ?? "Could not attach sticker photo.");
             return RedirectToAction(nameof(Index), new { petIndex, editHealth = returnToEdit });
         }
@@ -369,7 +412,12 @@ public class PassportController : AppControllerBase
             await _mediaUpload.DeleteImageIfLocalAsync(updated.Data);
         }
 
-        SetToast("success", "Vaccine sticker photo saved!");
+        SetToast("success", "Vaccine sticker saved!");
+        if (isAjax)
+        {
+            return Ok(new { ok = true, stickerUrl = upload.Data });
+        }
+
         return RedirectToAction(nameof(Index), new { petIndex, editHealth = returnToEdit });
     }
 
@@ -393,7 +441,7 @@ public class PassportController : AppControllerBase
         }
 
         SetToast("info", "Sticker photo removed.");
-        return RedirectToAction(nameof(Index), new { petIndex, editHealth = returnToEdit });
+        return Redirect(Url.Action(nameof(Index), new { petIndex, editRecordId = returnToEdit ? recordId : (long?)null }) + "#health-record");
     }
 
     /// <summary>
@@ -409,7 +457,8 @@ public class PassportController : AppControllerBase
         string? nextDueDate,
         string? intervalCode,
         string? baseDate,
-        string? provider)
+        string? provider,
+        string? veterinarianName)
     {
         var pets = await _petService.GetPetsForUserAsync(CurrentUserId);
         var pet = pets.FirstOrDefault(p => p.Id == petId);
@@ -443,6 +492,7 @@ public class PassportController : AppControllerBase
             Name = cleanName,
             AppointmentDate = resolvedDate,
             Provider = provider?.Trim() ?? string.Empty,
+            VeterinarianName = veterinarianName?.Trim() ?? string.Empty,
             Status = HealthRecordStatus.Upcoming
         });
 
@@ -453,7 +503,83 @@ public class PassportController : AppControllerBase
         }
 
         SetToast("success", $"Scheduled \"{cleanName}\" for {resolvedDate:MMM dd, yyyy} and added it to your Care Calendar!");
-        return RedirectToAction(nameof(Index), new { petIndex });
+        return Redirect(Url.Action(nameof(Index), new { petIndex }) + "#health-record");
+    }
+
+    /// <summary>
+    /// GET /Passport/PrintHealthRecord?petIndex=0&amp;category=all&amp;status=all
+    /// Renders a clean, printable Pet Vaccination &amp; Health Record document that users can save directly as a PDF.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> PrintHealthRecord(int petIndex = 0, string? category = "all", string? status = "all")
+    {
+        var user = await _authService.GetByIdAsync(CurrentUserId);
+        if (user is null) return RedirectToAction("Index", "Auth");
+
+        var pets = await _petService.GetPetsForUserAsync(CurrentUserId);
+        var safeIndex = Math.Clamp(petIndex, 0, Math.Max(0, pets.Count - 1));
+        var activePet = pets[safeIndex];
+
+        var normCategory = (category ?? "all").Trim().ToLowerInvariant();
+        var normStatus = (status ?? "all").Trim().ToLowerInvariant();
+
+        IEnumerable<HealthRecord> filtered = activePet.HealthRecords;
+        if (normCategory is "vaccine" or "deworming" or "preventive" or "other")
+        {
+            filtered = filtered.Where(r => BoosterScheduleHelper.ClassifyRecordCategory(r.Name) == normCategory);
+        }
+        else
+        {
+            normCategory = "all";
+        }
+
+        if (normStatus is "completed" or "upcoming" or "overdue")
+        {
+            filtered = filtered.Where(r => r.EffectiveStatus.ToString().Equals(normStatus, StringComparison.OrdinalIgnoreCase));
+        }
+        else
+        {
+            normStatus = "all";
+        }
+
+        var catLabel = normCategory switch
+        {
+            "vaccine" => "Vaccines",
+            "deworming" => "Deworming",
+            "preventive" => "Preventives",
+            "other" => "Checkups & Other",
+            _ => "All categories"
+        };
+
+        var statLabel = normStatus switch
+        {
+            "completed" => "Past (Completed)",
+            "upcoming" => "Upcoming",
+            "overdue" => "Overdue",
+            _ => "All statuses"
+        };
+
+        var passportHelper = new PassportViewModel { Pets = pets, ActivePetIndex = safeIndex };
+
+        var vm = new PrintHealthRecordViewModel
+        {
+            Pet = activePet,
+            ActivePetIndex = safeIndex,
+            OwnerName = string.IsNullOrWhiteSpace(activePet.PetParent) ? user.OwnerName : activePet.PetParent,
+            AgeDisplay = passportHelper.BirthdayWithAgeDisplay,
+            CategoryFilter = normCategory,
+            StatusFilter = normStatus,
+            FilterSummary = normCategory == "all" && normStatus == "all"
+                ? "Complete Health & Vaccination History"
+                : $"{catLabel} · {statLabel}",
+            Records = filtered
+                .OrderByDescending(r => r.AppointmentDate ?? DateOnly.MinValue)
+                .ThenByDescending(r => r.Id)
+                .ToList(),
+            GeneratedAt = DateTime.Now
+        };
+
+        return View(vm);
     }
 
     /// <summary>

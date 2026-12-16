@@ -197,6 +197,98 @@
     </div>
 </div>
 
+@* Shared Sticker Studio Modal: Live Camera (sticker-sized frame) + Interactive 2.4:1 Sticker Cropper *@
+<div class="confirmation-overlay hidden" id="sticker-studio-modal" role="presentation">
+    <div class="sticker-studio-dialog" role="dialog" aria-modal="true" aria-labelledby="sticker-studio-title">
+        <div class="sticker-lightbox-header">
+            <div>
+                <strong id="sticker-studio-title">Scan Sticker or Certificate</strong>
+                <div class="sticker-studio-sub" id="sticker-studio-sub">Align the vaccine sticker or certificate inside the frame</div>
+            </div>
+            <button type="button" class="sticker-lightbox-close" id="sticker-studio-close" aria-label="Close sticker studio">
+                @await Html.PartialAsync("_Icon", ("close", 18))
+            </button>
+        </div>
+
+        <div class="sticker-preset-tabs" role="tablist" aria-label="Cut format">
+            <button type="button"
+                    class="sticker-preset-tab active"
+                    data-sticker-preset="sticker"
+                    role="tab"
+                    aria-selected="true">
+                Vaccine Sticker
+            </button>
+            <button type="button"
+                    class="sticker-preset-tab"
+                    data-sticker-preset="certificate"
+                    role="tab"
+                    aria-selected="false">
+                Certificate of Vaccination
+            </button>
+        </div>
+
+        <div class="sticker-studio-error hidden" id="sticker-studio-error"></div>
+
+        @* Mode 1: Live Camera with Sticker (2.4:1) or Certificate (4:3) Guide Cutout *@
+        <div class="sticker-camera-stage hidden" id="sticker-camera-stage">
+            <div class="sticker-video-shell">
+                <video id="sticker-camera-video" autoplay playsinline muted></video>
+                <div class="sticker-guide-overlay" aria-hidden="true">
+                    <div class="sticker-guide-frame" id="sticker-guide-frame">
+                        <span class="guide-corner tl"></span>
+                        <span class="guide-corner tr"></span>
+                        <span class="guide-corner bl"></span>
+                        <span class="guide-corner br"></span>
+                        <span class="guide-label" id="sticker-guide-label">Place sticker here</span>
+                    </div>
+                </div>
+            </div>
+            <div class="sticker-studio-controls">
+                <button type="button" class="button sticker-capture-btn" id="sticker-capture-btn">
+                    @await Html.PartialAsync("_Icon", ("camera", 16))
+                    <span>Capture</span>
+                </button>
+                <button type="button" class="button sticker-secondary-btn" id="sticker-switch-upload-btn">
+                    @await Html.PartialAsync("_Icon", ("upload", 15))
+                    <span>Upload Photo Instead</span>
+                </button>
+            </div>
+        </div>
+
+        @* Mode 2: Interactive Sticker / Certificate Cropper *@
+        <div class="sticker-crop-stage hidden" id="sticker-crop-stage">
+            <div class="sticker-crop-frame-wrap">
+                <canvas id="sticker-crop-canvas" width="720" height="300"></canvas>
+                <span class="sticker-crop-tip">Drag to position · Zoom, rotate, or switch format above</span>
+            </div>
+
+            <div class="sticker-crop-sliders">
+                <label class="sticker-zoom-label" for="sticker-zoom-range">
+                    <span>Zoom</span>
+                    <input type="range" id="sticker-zoom-range" min="1" max="3.5" step="0.02" value="1" />
+                </label>
+                <button type="button" class="button sticker-secondary-btn" id="sticker-rotate-btn" title="Rotate 90 degrees">
+                    ↻ Rotate 90°
+                </button>
+            </div>
+
+            <div class="sticker-studio-controls">
+                <button type="button" class="button sticker-capture-btn" id="sticker-save-crop-btn">
+                    @await Html.PartialAsync("_Icon", ("check", 16))
+                    <span>Cut &amp; Save</span>
+                </button>
+                <button type="button" class="button sticker-secondary-btn" id="sticker-retake-btn">
+                    Retake / Pick Another
+                </button>
+            </div>
+        </div>
+
+        @* Hidden file picker & antiforgery token used by Sticker Studio *@
+        <input type="file" id="sticker-studio-file-input" accept="image/*" class="hidden" />
+        <form id="sticker-studio-token-form" class="hidden">@Html.AntiForgeryToken()</form>
+    </div>
+</div>
+
 @* Shared Sticker Photo Lightbox Modal (controlled by wwwroot/js/app.js) *@
 <div class="confirmation-overlay hidden" id="sticker-lightbox-modal" role="presentation">
     <div class="sticker-lightbox-dialog" role="dialog" aria-modal="true" aria-labelledby="sticker-lightbox-title">
