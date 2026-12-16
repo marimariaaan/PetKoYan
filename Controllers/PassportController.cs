@@ -333,7 +333,8 @@ public class PassportController : AppControllerBase
     }
 
     /// <summary>
-    /// POST /Passport/UploadSticker — Uploads a scanned or existing vaccine sticker photo for a health record.
+    /// POST /Passport/UploadSticker — Uploads a scanned or cropped vaccine sticker photo for a health record.
+    /// Supports both standard form POSTs and AJAX fetch uploads from the Sticker Studio cropper.
     /// </summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
@@ -343,8 +344,11 @@ public class PassportController : AppControllerBase
         IFormFile? stickerPhoto,
         bool returnToEdit = true)
     {
+        var isAjax = string.Equals(Request.Headers["X-Requested-With"], "XMLHttpRequest", StringComparison.OrdinalIgnoreCase);
+
         if (stickerPhoto is null || stickerPhoto.Length == 0)
         {
+            if (isAjax) return BadRequest(new { ok = false, error = "Please scan or pick a vaccine sticker image." });
             SetToast("error", "Please scan or pick a vaccine sticker image.");
             return RedirectToAction(nameof(Index), new { petIndex, editHealth = returnToEdit });
         }
@@ -352,6 +356,7 @@ public class PassportController : AppControllerBase
         var upload = await _mediaUpload.SaveImageAsync(stickerPhoto);
         if (!upload.Succeeded || string.IsNullOrWhiteSpace(upload.Data))
         {
+            if (isAjax) return BadRequest(new { ok = false, error = upload.ErrorMessage ?? "Sticker photo upload failed." });
             SetToast("error", upload.ErrorMessage ?? "Sticker photo upload failed.");
             return RedirectToAction(nameof(Index), new { petIndex, editHealth = returnToEdit });
         }
@@ -360,6 +365,7 @@ public class PassportController : AppControllerBase
         if (!updated.Succeeded)
         {
             await _mediaUpload.DeleteImageIfLocalAsync(upload.Data);
+            if (isAjax) return BadRequest(new { ok = false, error = updated.ErrorMessage ?? "Could not attach sticker photo." });
             SetToast("error", updated.ErrorMessage ?? "Could not attach sticker photo.");
             return RedirectToAction(nameof(Index), new { petIndex, editHealth = returnToEdit });
         }
@@ -369,7 +375,12 @@ public class PassportController : AppControllerBase
             await _mediaUpload.DeleteImageIfLocalAsync(updated.Data);
         }
 
-        SetToast("success", "Vaccine sticker photo saved!");
+        SetToast("success", "Vaccine sticker saved!");
+        if (isAjax)
+        {
+            return Ok(new { ok = true, stickerUrl = upload.Data });
+        }
+
         return RedirectToAction(nameof(Index), new { petIndex, editHealth = returnToEdit });
     }
 

@@ -641,11 +641,370 @@
         if (e.key === "Escape") {
             closeBellPanel();
             closeStickerModal();
+            closeStickerStudio();
         }
     });
 
+    // ------------------------------------------------------------------------
+    // 10. Sticker Studio: Live Camera (2.4:1 Sticker Frame) + Interactive Cropper
+    // ------------------------------------------------------------------------
+    const studioModal = document.getElementById("sticker-studio-modal");
+    const studioTitle = document.getElementById("sticker-studio-title");
+    const studioSub = document.getElementById("sticker-studio-sub");
+    const studioError = document.getElementById("sticker-studio-error");
+    const studioClose = document.getElementById("sticker-studio-close");
+    const cameraStage = document.getElementById("sticker-camera-stage");
+    const cameraVideo = document.getElementById("sticker-camera-video");
+    const captureBtn = document.getElementById("sticker-capture-btn");
+    const switchUploadBtn = document.getElementById("sticker-switch-upload-btn");
+    const cropStage = document.getElementById("sticker-crop-stage");
+    const cropCanvas = document.getElementById("sticker-crop-canvas");
+    const zoomRange = document.getElementById("sticker-zoom-range");
+    const rotateBtn = document.getElementById("sticker-rotate-btn");
+    const saveCropBtn = document.getElementById("sticker-save-crop-btn");
+    const retakeBtn = document.getElementById("sticker-retake-btn");
+    const studioFileInput = document.getElementById("sticker-studio-file-input");
+    const studioTokenForm = document.getElementById("sticker-studio-token-form");
+
+    const studioState = {
+        recordId: "",
+        petIndex: "0",
+        returnToEdit: "true",
+        recordName: "Vaccine Sticker",
+        entryMode: "camera", // "camera" | "upload"
+        stream: null,
+        image: null,
+        rotationDeg: 0,
+        zoom: 1,
+        offsetX: 0,
+        offsetY: 0,
+        dragging: false,
+        dragStartX: 0,
+        dragStartY: 0,
+        dragOriginX: 0,
+        dragOriginY: 0
+    };
+
+    function showStudioError(msg) {
+        if (!studioError) return;
+        if (!msg) {
+            studioError.textContent = "";
+            studioError.classList.add("hidden");
+        } else {
+            studioError.textContent = msg;
+            studioError.classList.remove("hidden");
+        }
+    }
+
+    function stopCameraStream() {
+        if (studioState.stream) {
+            studioState.stream.getTracks().forEach((t) => t.stop());
+            studioState.stream = null;
+        }
+        if (cameraVideo) {
+            cameraVideo.srcObject = null;
+        }
+    }
+
+    function closeStickerStudio() {
+        stopCameraStream();
+        if (studioModal) studioModal.classList.add("hidden");
+        if (cameraStage) cameraStage.classList.add("hidden");
+        if (cropStage) cropStage.classList.add("hidden");
+        showStudioError("");
+    }
+
+    function getBaseCoverScale(img, rotDeg, canvasW, canvasH) {
+        const swapped = rotDeg % 180 !== 0;
+        const iw = swapped ? img.naturalHeight || img.height : img.naturalWidth || img.width;
+        const ih = swapped ? img.naturalWidth || img.width : img.naturalHeight || img.height;
+        return Math.max(canvasW / iw, canvasH / ih);
+    }
+
+    function clampCropOffsets() {
+        if (!studioState.image || !cropCanvas) return;
+        const cw = cropCanvas.width;
+        const ch = cropCanvas.height;
+        const img = studioState.image;
+        const swapped = studioState.rotationDeg % 180 !== 0;
+        const iw = swapped ? img.naturalHeight || img.height : img.naturalWidth || img.width;
+        const ih = swapped ? img.naturalWidth || img.width : img.naturalHeight || img.height;
+        const scale = getBaseCoverScale(img, studioState.rotationDeg, cw, ch) * studioState.zoom;
+        const maxX = Math.max(0, (iw * scale - cw) / 2);
+        const maxY = Math.max(0, (ih * scale - ch) / 2);
+        studioState.offsetX = Math.max(-maxX, Math.min(maxX, studioState.offsetX));
+        studioState.offsetY = Math.max(-maxY, Math.min(maxY, studioState.offsetY));
+    }
+
+    function renderCropCanvas() {
+        if (!cropCanvas || !studioState.image) return;
+        const ctx = cropCanvas.getContext("2d");
+        if (!ctx) return;
+
+        clampCropOffsets();
+        const cw = cropCanvas.width;
+        const ch = cropCanvas.height;
+        const img = studioState.image;
+        const scale = getBaseCoverScale(img, studioState.rotationDeg, cw, ch) * studioState.zoom;
+
+        ctx.clearRect(0, 0, cw, ch);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, cw, ch);
+
+        ctx.save();
+        ctx.translate(cw / 2 + studioState.offsetX, ch / 2 + studioState.offsetY);
+        ctx.rotate((studioState.rotationDeg * Math.PI) / 180);
+        ctx.scale(scale, scale);
+        ctx.drawImage(img, -(img.naturalWidth || img.width) / 2, -(img.naturalHeight || img.height) / 2);
+        ctx.restore();
+    }
+
+    function enterCropMode(img, subtitle) {
+        stopCameraStream();
+        studioState.image = img;
+        studioState.rotationDeg = 0;
+        studioState.zoom = 1;
+        studioState.offsetX = 0;
+        studioState.offsetY = 0;
+        if (zoomRange) zoomRange.value = "1";
+
+        showStudioError("");
+        if (studioTitle) studioTitle.textContent = `Cut Sticker — ${studioState.recordName}`;
+        if (studioSub) studioSub.textContent = subtitle || "Drag and zoom to cut your photo to sticker size";
+        if (cameraStage) cameraStage.classList.add("hidden");
+        if (cropStage) cropStage.classList.remove("hidden");
+        if (studioModal) studioModal.classList.remove("hidden");
+        renderCropCanvas();
+    }
+
+    async function startCameraMode() {
+        if (!studioModal || !cameraStage || !cameraVideo) return;
+        showStudioError("");
+        if (studioTitle) studioTitle.textContent = `Scan Sticker — ${studioState.recordName}`;
+        if (studioSub) studioSub.textContent = "Align the vaccine sticker inside the frame";
+        if (cropStage) cropStage.classList.add("hidden");
+        cameraStage.classList.remove("hidden");
+        studioModal.classList.remove("hidden");
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            showStudioError("Live camera isn't available in this browser context (requires localhost or HTTPS). Use 'Upload Photo Instead' below to cut an existing photo.");
+            return;
+        }
+
+        stopCameraStream();
+        try {
+            let stream;
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+                    audio: false
+                });
+            } catch {
+                stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+            }
+            studioState.stream = stream;
+            cameraVideo.srcObject = stream;
+            await cameraVideo.play();
+        } catch {
+            showStudioError("Camera permission was denied or no camera was detected. Click 'Upload Photo Instead' to select and cut a photo.");
+        }
+    }
+
+    if (studioClose) {
+        studioClose.addEventListener("click", closeStickerStudio);
+    }
+
+    if (studioModal) {
+        studioModal.addEventListener("click", (e) => {
+            if (e.target === studioModal) closeStickerStudio();
+        });
+    }
+
+    if (switchUploadBtn && studioFileInput) {
+        switchUploadBtn.addEventListener("click", () => {
+            studioState.entryMode = "upload";
+            studioFileInput.value = "";
+            studioFileInput.click();
+        });
+    }
+
+    if (captureBtn && cameraVideo) {
+        captureBtn.addEventListener("click", () => {
+            if (!cameraVideo.videoWidth || !cameraVideo.videoHeight) {
+                showStudioError("Camera is still starting — please wait a second or upload a photo instead.");
+                return;
+            }
+            // Capture the live video frame, pre-centered on the sticker guide region
+            const vw = cameraVideo.videoWidth;
+            const vh = cameraVideo.videoHeight;
+            const targetRatio = 720 / 300; // 2.4:1 sticker aspect ratio
+            let cropW = vw * 0.88;
+            let cropH = cropW / targetRatio;
+            if (cropH > vh * 0.88) {
+                cropH = vh * 0.88;
+                cropW = cropH * targetRatio;
+            }
+            const sx = (vw - cropW) / 2;
+            const sy = (vh - cropH) / 2;
+
+            const snap = document.createElement("canvas");
+            snap.width = Math.round(cropW);
+            snap.height = Math.round(cropH);
+            const sctx = snap.getContext("2d");
+            if (!sctx) return;
+            sctx.drawImage(cameraVideo, sx, sy, cropW, cropH, 0, 0, snap.width, snap.height);
+
+            const img = new Image();
+            img.onload = () => enterCropMode(img, "Fine-tune your captured sticker, then save");
+            img.src = snap.toDataURL("image/jpeg", 0.95);
+        });
+    }
+
+    if (studioFileInput) {
+        studioFileInput.addEventListener("change", () => {
+            const file = studioFileInput.files && studioFileInput.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                const img = new Image();
+                img.onload = () => enterCropMode(img, "Drag, zoom, or rotate to cut the sticker cleanly");
+                img.onerror = () => showStudioError("Could not read that image file. Please choose a JPG, PNG, or WebP photo.");
+                img.src = String(reader.result || "");
+            };
+            reader.readAsDataURL(file);
+        });
+    }
+
+    if (zoomRange) {
+        zoomRange.addEventListener("input", () => {
+            studioState.zoom = parseFloat(zoomRange.value) || 1;
+            renderCropCanvas();
+        });
+    }
+
+    if (rotateBtn) {
+        rotateBtn.addEventListener("click", () => {
+            studioState.rotationDeg = (studioState.rotationDeg + 90) % 360;
+            studioState.offsetX = 0;
+            studioState.offsetY = 0;
+            renderCropCanvas();
+        });
+    }
+
+    if (retakeBtn) {
+        retakeBtn.addEventListener("click", () => {
+            if (studioState.entryMode === "camera") {
+                startCameraMode();
+            } else if (studioFileInput) {
+                studioFileInput.value = "";
+                studioFileInput.click();
+            }
+        });
+    }
+
+    if (cropCanvas) {
+        cropCanvas.addEventListener("pointerdown", (e) => {
+            studioState.dragging = true;
+            studioState.dragStartX = e.clientX;
+            studioState.dragStartY = e.clientY;
+            studioState.dragOriginX = studioState.offsetX;
+            studioState.dragOriginY = studioState.offsetY;
+            cropCanvas.setPointerCapture(e.pointerId);
+        });
+
+        cropCanvas.addEventListener("pointermove", (e) => {
+            if (!studioState.dragging) return;
+            const rect = cropCanvas.getBoundingClientRect();
+            const scaleX = cropCanvas.width / (rect.width || 1);
+            const scaleY = cropCanvas.height / (rect.height || 1);
+            studioState.offsetX = studioState.dragOriginX + (e.clientX - studioState.dragStartX) * scaleX;
+            studioState.offsetY = studioState.dragOriginY + (e.clientY - studioState.dragStartY) * scaleY;
+            renderCropCanvas();
+        });
+
+        const endDrag = () => { studioState.dragging = false; };
+        cropCanvas.addEventListener("pointerup", endDrag);
+        cropCanvas.addEventListener("pointercancel", endDrag);
+    }
+
+    if (saveCropBtn && cropCanvas) {
+        saveCropBtn.addEventListener("click", () => {
+            if (!studioState.image || !studioState.recordId) return;
+            saveCropBtn.disabled = true;
+            showStudioError("");
+
+            cropCanvas.toBlob(async (blob) => {
+                if (!blob) {
+                    saveCropBtn.disabled = false;
+                    showStudioError("Could not prepare cropped sticker image.");
+                    return;
+                }
+
+                try {
+                    const tokenInput = studioTokenForm
+                        ? studioTokenForm.querySelector('input[name="__RequestVerificationToken"]')
+                        : null;
+                    const fd = new FormData();
+                    if (tokenInput) fd.append("__RequestVerificationToken", tokenInput.value);
+                    fd.append("recordId", studioState.recordId);
+                    fd.append("petIndex", studioState.petIndex);
+                    fd.append("returnToEdit", studioState.returnToEdit);
+                    fd.append("stickerPhoto", blob, `sticker-${studioState.recordId}.jpg`);
+
+                    const resp = await fetch("/Passport/UploadSticker", {
+                        method: "POST",
+                        headers: { "X-Requested-With": "XMLHttpRequest" },
+                        body: fd
+                    });
+
+                    if (!resp.ok) {
+                        let errMsg = "Could not save sticker photo.";
+                        try {
+                            const data = await resp.json();
+                            if (data && data.error) errMsg = data.error;
+                        } catch { /* ignore */ }
+                        showStudioError(errMsg);
+                        saveCropBtn.disabled = false;
+                        return;
+                    }
+
+                    closeStickerStudio();
+                    window.location.reload();
+                } catch {
+                    showStudioError("Network error while saving sticker. Please try again.");
+                    saveCropBtn.disabled = false;
+                }
+            }, "image/jpeg", 0.92);
+        });
+    }
+
     // Event delegation so handlers keep working after 3D Pet Passport card flips
     document.addEventListener("click", (e) => {
+        const camBtn = e.target.closest("[data-sticker-open-camera]");
+        if (camBtn) {
+            e.preventDefault();
+            studioState.recordId = camBtn.getAttribute("data-record-id") || "";
+            studioState.petIndex = camBtn.getAttribute("data-pet-index") || "0";
+            studioState.returnToEdit = camBtn.getAttribute("data-return-edit") || "true";
+            studioState.recordName = camBtn.getAttribute("data-record-name") || "Vaccine Sticker";
+            studioState.entryMode = "camera";
+            startCameraMode();
+            return;
+        }
+
+        const upBtn = e.target.closest("[data-sticker-open-upload]");
+        if (upBtn && studioFileInput) {
+            e.preventDefault();
+            studioState.recordId = upBtn.getAttribute("data-record-id") || "";
+            studioState.petIndex = upBtn.getAttribute("data-pet-index") || "0";
+            studioState.returnToEdit = upBtn.getAttribute("data-return-edit") || "true";
+            studioState.recordName = upBtn.getAttribute("data-record-name") || "Vaccine Sticker";
+            studioState.entryMode = "upload";
+            studioFileInput.value = "";
+            studioFileInput.click();
+            return;
+        }
+
         const previewBtn = e.target.closest("[data-sticker-preview]");
         if (previewBtn && stickerModal && stickerImg) {
             e.preventDefault();

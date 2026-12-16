@@ -62,34 +62,48 @@
                                            placeholder="Clinic or veterinarian"
                                            aria-label="Clinic or veterinarian" />
                                 </div>
-                                <div class="sticker-edit-bar">
+                                <div class="sticker-edit-section">
                                     @if (!string.IsNullOrWhiteSpace(rec.StickerPhotoUrl))
                                     {
                                         <button type="button"
-                                                class="sticker-thumb-btn"
+                                                class="vaccine-sticker-card"
                                                 data-sticker-preview="@rec.StickerPhotoUrl"
-                                                data-sticker-title="@(string.IsNullOrWhiteSpace(displayValue) ? "Vaccine Sticker" : $"{displayValue} — Sticker")">
-                                            <img src="@rec.StickerPhotoUrl" alt="Vaccine sticker thumbnail" />
-                                            <span>View sticker</span>
+                                                data-sticker-title="@(string.IsNullOrWhiteSpace(displayValue) ? "Vaccine Sticker" : $"{displayValue} — Sticker")"
+                                                title="Click to zoom vaccine sticker">
+                                            <img src="@rec.StickerPhotoUrl" alt="Vaccine sticker" />
                                         </button>
                                     }
-                                    <label for="@($"sticker-scan-input-{rec.Id}")" class="sticker-action-pill">
-                                        @await Html.PartialAsync("_Icon", ("camera", 14))
-                                        <span>@(string.IsNullOrWhiteSpace(rec.StickerPhotoUrl) ? "Scan sticker" : "Rescan")</span>
-                                    </label>
-                                    <label for="@($"sticker-upload-input-{rec.Id}")" class="sticker-action-pill">
-                                        @await Html.PartialAsync("_Icon", ("upload", 14))
-                                        <span>@(string.IsNullOrWhiteSpace(rec.StickerPhotoUrl) ? "Upload photo" : "Replace")</span>
-                                    </label>
-                                    @if (!string.IsNullOrWhiteSpace(rec.StickerPhotoUrl))
-                                    {
-                                        <button type="submit"
-                                                form="@($"remove-sticker-form-{rec.Id}")"
-                                                class="sticker-remove-link"
-                                                title="Remove sticker photo">
-                                            Remove
+                                    <div class="sticker-edit-bar">
+                                        <button type="button"
+                                                class="sticker-action-pill"
+                                                data-sticker-open-camera
+                                                data-record-id="@rec.Id"
+                                                data-pet-index="@Model.ActivePetIndex"
+                                                data-return-edit="true"
+                                                data-record-name="@(string.IsNullOrWhiteSpace(displayValue) ? "Vaccine Sticker" : displayValue)">
+                                            @await Html.PartialAsync("_Icon", ("camera", 14))
+                                            <span>@(string.IsNullOrWhiteSpace(rec.StickerPhotoUrl) ? "Scan sticker" : "Rescan")</span>
                                         </button>
-                                    }
+                                        <button type="button"
+                                                class="sticker-action-pill"
+                                                data-sticker-open-upload
+                                                data-record-id="@rec.Id"
+                                                data-pet-index="@Model.ActivePetIndex"
+                                                data-return-edit="true"
+                                                data-record-name="@(string.IsNullOrWhiteSpace(displayValue) ? "Vaccine Sticker" : displayValue)">
+                                            @await Html.PartialAsync("_Icon", ("upload", 14))
+                                            <span>@(string.IsNullOrWhiteSpace(rec.StickerPhotoUrl) ? "Upload & cut" : "Replace")</span>
+                                        </button>
+                                        @if (!string.IsNullOrWhiteSpace(rec.StickerPhotoUrl))
+                                        {
+                                            <button type="submit"
+                                                    form="@($"remove-sticker-form-{rec.Id}")"
+                                                    class="sticker-remove-link"
+                                                    title="Remove sticker photo">
+                                                Remove
+                                            </button>
+                                        }
+                                    </div>
                                 </div>
                             </div>
                             <div class="vaccine-actions">
@@ -133,38 +147,13 @@
             </button>
         </form>
 
-        @* Hidden delete & sticker upload/remove forms (one per record) — kept outside the bulk edit form to avoid nested forms *@
+        @* Hidden delete & sticker remove forms (one per record) — kept outside the bulk edit form to avoid nested forms *@
         @foreach (var rec in Model.Records)
         {
             <form asp-controller="Passport" asp-action="DeleteHealthRecord" method="post" id="@($"delete-hr-form-{rec.Id}")" class="hidden">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="recordId" value="@rec.Id" />
                 <input type="hidden" name="petIndex" value="@Model.ActivePetIndex" />
-            </form>
-
-            <form asp-controller="Passport" asp-action="UploadSticker" method="post" enctype="multipart/form-data" class="hidden" data-auto-submit-form>
-                @Html.AntiForgeryToken()
-                <input type="hidden" name="recordId" value="@rec.Id" />
-                <input type="hidden" name="petIndex" value="@Model.ActivePetIndex" />
-                <input type="hidden" name="returnToEdit" value="true" />
-                <input type="file"
-                       id="@($"sticker-scan-input-{rec.Id}")"
-                       name="stickerPhoto"
-                       accept="image/*"
-                       capture="environment"
-                       data-auto-submit-input />
-            </form>
-
-            <form asp-controller="Passport" asp-action="UploadSticker" method="post" enctype="multipart/form-data" class="hidden" data-auto-submit-form>
-                @Html.AntiForgeryToken()
-                <input type="hidden" name="recordId" value="@rec.Id" />
-                <input type="hidden" name="petIndex" value="@Model.ActivePetIndex" />
-                <input type="hidden" name="returnToEdit" value="true" />
-                <input type="file"
-                       id="@($"sticker-upload-input-{rec.Id}")"
-                       name="stickerPhoto"
-                       accept="image/*"
-                       data-auto-submit-input />
             </form>
 
             @if (!string.IsNullOrWhiteSpace(rec.StickerPhotoUrl))
@@ -213,20 +202,22 @@
                                 }
                             </p>
 
-                            @if (hasSticker || canScheduleBooster || canExportCalendar)
+                            @if (hasSticker)
+                            {
+                                <div class="vax-sticker-display">
+                                    <button type="button"
+                                            class="vaccine-sticker-card"
+                                            data-sticker-preview="@rec.StickerPhotoUrl"
+                                            data-sticker-title="@($"{rec.Name} — Sticker")"
+                                            title="Click to view full sticker">
+                                        <img src="@rec.StickerPhotoUrl" alt="@($"{rec.Name} vaccine sticker")" />
+                                    </button>
+                                </div>
+                            }
+
+                            @if (canScheduleBooster || canExportCalendar)
                             {
                                 <div class="vax-record-tools">
-                                    @if (hasSticker)
-                                    {
-                                        <button type="button"
-                                                class="sticker-thumb-btn"
-                                                data-sticker-preview="@rec.StickerPhotoUrl"
-                                                data-sticker-title="@($"{rec.Name} — Sticker")">
-                                            <img src="@rec.StickerPhotoUrl" alt="@($"{rec.Name} vaccine sticker")" />
-                                            <span>Sticker</span>
-                                        </button>
-                                    }
-
                                     @if (canExportCalendar)
                                     {
                                         <a asp-controller="Passport"
