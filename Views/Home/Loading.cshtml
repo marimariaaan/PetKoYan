@@ -1,0 +1,27 @@
+@*
+    Loading Transition View (Views/Home/Loading.cshtml)
+    Rendered by HomeController.Loading() at GET /Home/Loading.
+    Animates the progress bar to 100% and navigates to /Auth (or /Dashboard if already signed in).
+*@
+@{
+    ViewData["Title"] = "Loading";
+    var nextUrl = ViewBag.NextUrl as string ?? "/Auth";
+}
+
+<main class="loading-page peach-swirl">
+    <div class="loading-cloud" data-loading-redirect="@nextUrl">
+        <span class="mini-paw paw-a">
+            @await Html.PartialAsync("_Icon", ("paw", 24))
+        </span>
+        <span class="mini-paw paw-b">
+            @await Html.PartialAsync("_Icon", ("paw", 18))
+        </span>
+        <img src="~/assets/petko-dog.gif" alt="A playful orange dog wagging its tail" />
+        @await Html.PartialAsync("_BrandLogo", true)
+        <p>Loading your pet journal...</p>
+        <div class="progress-track" aria-label="Loading 0%" id="loading-progress-track">
+            <div class="progress-fill" id="loading-progress-fill" style="width: 0%;"></div>
+        </div>
+        <span class="progress-label" id="loading-progress-label">0%</span>
+    </div>
+</main>

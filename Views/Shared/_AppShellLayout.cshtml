@@ -1,0 +1,140 @@
+@*
+    Authenticated App Shell Layout (_AppShellLayout.cshtml)
+    Nested inside _Layout.cshtml. Provides the persistent Sidebar navigation,
+    Topbar with live Global Search & User/Admin identity, and a shared Confirmation Modal.
+*@
+@{
+    Layout = "_Layout";
+    var activeNav = ViewBag.ActiveNav as string ?? "";
+    var isAdmin = ViewBag.IsAdmin is true;
+    var shellUser = ViewBag.ShellUser as UserAccount;
+    var ownerName = shellUser?.OwnerName ?? "Pet Parent";
+    var username = shellUser?.Username ?? "user";
+    var ownerPhoto = string.IsNullOrWhiteSpace(shellUser?.PhotoUrl)
+        ? "/assets/upload-placeholder.png"
+        : shellUser.PhotoUrl;
+}
+
+@section Head {
+    @await RenderSectionAsync("Head", required: false)
+}
+
+<main class="app-shell">
+    @* Left Sidebar Navigation *@
+    <aside class="sidebar">
+        @await Html.PartialAsync("_BrandLogo", true)
+        <nav aria-label="Main navigation">
+            <span class="nav-label">Dashboard</span>
+            <div class="nav-items">
+                @if (isAdmin)
+                {
+                    <a asp-controller="Directory" asp-action="Index"
+                       class="button @(activeNav == "directory" ? "active" : "")">
+                        @await Html.PartialAsync("_Icon", ("location", 20))
+                        <span>Map Manager</span>
+                    </a>
+                }
+                else
+                {
+                    <a asp-controller="Dashboard" asp-action="Index"
+                       class="button @(activeNav == "dashboard" ? "active" : "")">
+                        @await Html.PartialAsync("_Icon", ("heart", 20))
+                        <span>Home</span>
+                    </a>
+                    <a asp-controller="Passport" asp-action="Index"
+                       class="button @(activeNav == "passport" ? "active" : "")">
+                        @await Html.PartialAsync("_Icon", ("passport", 20))
+                        <span>Pet Passport</span>
+                    </a>
+                    <a asp-controller="Supplies" asp-action="Index"
+                       class="button @(activeNav == "supplies" ? "active" : "")">
+                        @await Html.PartialAsync("_Icon", ("bag", 20))
+                        <span>Supply List</span>
+                    </a>
+                    <a asp-controller="Directory" asp-action="Index"
+                       class="button @(activeNav == "directory" ? "active" : "")">
+                        @await Html.PartialAsync("_Icon", ("location", 20))
+                        <span>Map</span>
+                    </a>
+                    <a asp-controller="Account" asp-action="Index"
+                       class="button @(activeNav == "account" ? "active" : "")">
+                        @await Html.PartialAsync("_Icon", ("user", 20))
+                        <span>Account</span>
+                    </a>
+                }
+            </div>
+
+            <form asp-controller="Auth" asp-action="Logout" method="post" id="sidebar-logout-form">
+                @Html.AntiForgeryToken()
+                <button type="button"
+                        class="button logout"
+                        data-confirm-form="sidebar-logout-form"
+                        data-confirm-title="Log out of PetKoYan?"
+                        data-confirm-message="You’ll return to the opening page. Everything in your pet journal stays safely saved in the database."
+                        data-confirm-ok="Yes, log out"
+                        data-confirm-cancel="Not yet"
+                        data-confirm-destructive="true">
+                    Log out
+                </button>
+            </form>
+        </nav>
+    </aside>
+
+    @* Right Main Panel (Topbar + Page Content) *@
+    <section class="main-panel">
+        <header class="topbar">
+            @* Live Global Search — queries GET /Search/Query?q=... via wwwroot/js/app.js *@
+            @await Html.PartialAsync("_GlobalSearch", isAdmin)
+
+            @if (isAdmin)
+            {
+                <div class="admin-identity" aria-label="Admin mode">
+                    <span class="paw-seal">
+                        @await Html.PartialAsync("_Icon", ("paw", 18))
+                    </span>
+                    <div>
+                        <span>Single admin identity</span>
+                        <strong>Admin</strong>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <a asp-controller="Account" asp-action="Index"
+                   class="profile-badge"
+                   aria-label="Open account">
+                    <img src="@ownerPhoto" alt="@($"{ownerName}'s profile")" />
+                    <div>
+                        <span>Pet parent</span>
+                        <strong>@($"@{username}")</strong>
+                    </div>
+                    <span class="online-dot"></span>
+                </a>
+            }
+        </header>
+
+        <div class="content-area">
+            @RenderBody()
+        </div>
+    </section>
+</main>
+
+@* Shared Reusable Confirmation Dialog (controlled by wwwroot/js/app.js) *@
+<div class="confirmation-overlay hidden" id="mvc-confirm-modal" role="presentation">
+    <div class="confirmation-dialog" role="dialog" aria-modal="true" aria-labelledby="mvc-confirm-title">
+        <span class="confirmation-icon" id="mvc-confirm-icon">
+            @await Html.PartialAsync("_Icon", ("paw", 24))
+        </span>
+        <span class="kicker">Please confirm</span>
+        <h3 id="mvc-confirm-title">Are you sure?</h3>
+        <p id="mvc-confirm-message"></p>
+        <div class="confirmation-actions">
+            <button type="button" class="button cancel-confirmation" id="mvc-confirm-cancel">Not yet</button>
+            <button type="button" class="button delete-confirmation" id="mvc-confirm-ok">Confirm</button>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @await RenderSectionAsync("Scripts", required: false)
+}

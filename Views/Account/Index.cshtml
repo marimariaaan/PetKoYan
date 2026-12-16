@@ -1,0 +1,136 @@
+@*
+    Account Settings View (Views/Account/Index.cshtml)
+    Rendered by AccountController.Index() at GET /Account.
+    Allows updating owner photo, profile fields (with confirmation modal),
+    changing password (with confirmation modal), and logging out.
+*@
+@model AccountViewModel
+@{
+    Layout = "_AppShellLayout";
+    ViewData["Title"] = "Account";
+}
+
+<div class="account-page">
+    <div class="feature-heading">
+        <h1>Account</h1>
+    </div>
+
+    <section class="account-card">
+        @* Left: Owner Profile Photo *@
+        <div class="account-photo">
+            <img src="@Model.User.PhotoUrl" alt="@($"{Model.User.OwnerName}'s profile")" />
+            <form asp-controller="Account"
+                  asp-action="UploadPhoto"
+                  method="post"
+                  enctype="multipart/form-data"
+                  id="owner-photo-form">
+                @Html.AntiForgeryToken()
+                <label class="photo-upload">
+                    @await Html.PartialAsync("_Icon", ("edit", 16))
+                    Change photo
+                    <input type="file" name="photo" accept="image/*" data-auto-submit="owner-photo-form" />
+                </label>
+            </form>
+        </div>
+
+        @* Right: Profile Details & Security Forms *@
+        <div class="account-fields">
+            <span class="kicker">Pet parent information</span>
+            <h2>@Model.User.OwnerName</h2>
+
+            <form asp-controller="Account" asp-action="UpdateProfile" method="post" id="account-profile-form">
+                @Html.AntiForgeryToken()
+
+                <label class="field">
+                    <span>Owner name</span>
+                    <span class="input-wrap">
+                        @await Html.PartialAsync("_Icon", ("user", 20))
+                        <input name="OwnerName" value="@Model.ProfileForm.OwnerName" required />
+                    </span>
+                </label>
+
+                <label class="field">
+                    <span>Username</span>
+                    <span class="input-wrap">
+                        @await Html.PartialAsync("_Icon", ("paw", 20))
+                        <input name="Username" value="@Model.ProfileForm.Username" required />
+                    </span>
+                </label>
+
+                <label class="field">
+                    <span>Email address</span>
+                    <span class="input-wrap">
+                        @await Html.PartialAsync("_Icon", ("mail", 20))
+                        <input type="email" name="Email" value="@Model.ProfileForm.Email" required />
+                    </span>
+                </label>
+
+                <button type="button"
+                        class="button primary-cta"
+                        data-confirm-form="account-profile-form"
+                        data-confirm-title="Save these changes?"
+                        data-confirm-message="Your updated pet parent information will be saved to your account."
+                        data-confirm-ok="Yes, save changes"
+                        data-confirm-cancel="Not yet">
+                    Save Changes
+                </button>
+            </form>
+
+            @* Security / Change Password Form *@
+            <div class="password-panel">
+                <span class="kicker">Security</span>
+                <h3>Change Password</h3>
+
+                <form asp-controller="Account" asp-action="ChangePassword" method="post" id="account-password-form">
+                    @Html.AntiForgeryToken()
+
+                    <label class="field">
+                        <span>Current password</span>
+                        <span class="input-wrap">
+                            @await Html.PartialAsync("_Icon", ("lock", 20))
+                            <input type="password" name="CurrentPassword" required />
+                        </span>
+                    </label>
+
+                    <label class="field">
+                        <span>New password</span>
+                        <span class="input-wrap">
+                            @await Html.PartialAsync("_Icon", ("lock", 20))
+                            <input type="password" name="NewPassword" minlength="8" required />
+                        </span>
+                    </label>
+
+                    @if (!string.IsNullOrWhiteSpace(Model.PasswordMessage))
+                    {
+                        <p class="form-message">@Model.PasswordMessage</p>
+                    }
+
+                    <button type="button"
+                            class="button primary-cta password-button"
+                            data-confirm-form="account-password-form"
+                            data-confirm-title="Update your password?"
+                            data-confirm-message="Your new password will be used the next time you log in."
+                            data-confirm-ok="Yes, update it"
+                            data-confirm-cancel="Not yet">
+                        Update password
+                    </button>
+                </form>
+            </div>
+
+            @* Log Out Button *@
+            <form asp-controller="Auth" asp-action="Logout" method="post" id="account-logout-form">
+                @Html.AntiForgeryToken()
+                <button type="button"
+                        class="button account-logout"
+                        data-confirm-form="account-logout-form"
+                        data-confirm-title="Log out of PetKoYan?"
+                        data-confirm-message="You’ll return to the opening page. Your pet journal stays safely saved."
+                        data-confirm-ok="Yes, log out"
+                        data-confirm-cancel="Not yet"
+                        data-confirm-destructive="true">
+                    Log Out
+                </button>
+            </form>
+        </div>
+    </section>
+</div>

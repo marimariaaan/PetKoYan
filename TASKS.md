@@ -128,31 +128,31 @@ public interface IGeocodingService
 
 ## 2. Task Distribution by Member
 
-### Member 1 — Infrastructure, Database, Auth & Account (`track/auth-infra`)
+### Member 1 — Infrastructure, Database, Auth & Account (`track/auth-infra`) — **MVC Completed**
 **Focus:** Database initialization, authentication/security, media upload pipeline, app shell layout, toast alerts, and cleanup of unused template files.
 
 #### Assigned Modules & Responsibilities
-- [ ] Implement `Data/DbInitializer.cs` (auto-migrate SQLite + one-time import of existing accounts, pets, supplies, places, and reviews from `data.json`, skipping corrupted legacy keys).
-- [ ] Implement `Services/AuthService.cs` using ASP.NET Core `IPasswordHasher<UserAccount>` (no plaintext passwords), reading admin access code from `IConfiguration["Admin:AccessCode"]` instead of hardcoded constants.
-- [ ] Implement session persistence (Protected Browser Storage or Cookie Auth + `AuthenticationStateProvider`) so refreshing the browser keeps users logged in.
-- [ ] Implement `Services/MediaUploadService.cs` with MIME/extension/magic-byte validation, max file size handling, and orphan image deletion when photos are replaced or deleted.
-- [ ] Build `Components/Layout/AppShellLayout.razor` (Sidebar navigation, Topbar with user avatar/admin badge, logout confirmation modal, and `<GlobalSearch />` slot).
-- [ ] Build `Components/Shared/ToastContainer.razor` connected to `ToastService`.
-- [ ] Slim down `Components/Pages/Home.razor` to Cover + Loading transition → navigates to `/auth` (or `/dashboard` if session exists).
-- [ ] Build `Components/Pages/Auth.razor` (Login, Sign Up, Admin Access, `<EditForm>` validation, real error/loading states).
-- [ ] Build `Components/Pages/Account.razor` (profile photo upload via `IMediaUploadService`, owner/username/email editing, password change with confirmation modal).
-- [ ] Remove unused scaffold files (`Counter.razor`, `Weather.razor`, `NavMenu.razor`, `wwwroot/sync.js`) and remove/secure legacy unauthenticated `/api/data` and `/api/upload-base64` endpoints during integration.
+- [x] Implement `Data/DbInitializer.cs` (auto-create SQLite schema + one-time import of existing accounts, pets, supplies, places, and reviews from `data.json`, skipping corrupted legacy keys).
+- [x] Implement `Services/AuthService.cs` using ASP.NET Core `IPasswordHasher<UserAccount>` (no plaintext passwords), reading admin access code from `IConfiguration["Admin:AccessCode"]` instead of hardcoded constants.
+- [x] Implement session persistence via ASP.NET Core Cookie Authentication (`PetKoYan.Auth` in `Program.cs` + `Controllers/AppControllerBase.cs`) so refreshing the browser keeps users logged in (with stale-cookie safeguard in `AuthController`).
+- [x] Implement `Services/MediaUploadService.cs` (`IFormFile`) with MIME/extension/magic-byte validation (JPEG, PNG, WebP, GIF), 5 MB max file size handling, and orphan image deletion when photos are replaced or deleted.
+- [x] Build `Views/Shared/_AppShellLayout.cshtml` + `_Layout.cshtml` (Sidebar navigation, Topbar with user avatar/admin badge, shared logout confirmation modal, and live Global Search box).
+- [x] Build `Views/Shared/_ToastBanner.cshtml` connected to MVC `TempData` (`AppControllerBase.SetToast`) with auto-dismiss in `wwwroot/js/app.js`.
+- [x] Slim down `Controllers/HomeController.cs` + `Views/Home/Index.cshtml` & `Loading.cshtml` to Cover + Loading transition → navigates to `/Auth` (or `/Dashboard` / `/Directory` if session exists).
+- [x] Build `Controllers/AuthController.cs` + `Views/Auth/Index.cshtml` (Login, Sign Up, Admin Access, Forgot Password, Antiforgery validation, real error states).
+- [x] Build `Controllers/AccountController.cs` + `Views/Account/Index.cshtml` (profile photo upload via `IMediaUploadService`, owner/username/email editing, password change with confirmation modal).
+- [x] Remove unused Blazor scaffold files (`Components/`, `State/`, `wwwroot/_framework/`, `wwwroot/sync.js`) and legacy unauthenticated `/api/data` and `/api/upload-base64` endpoints.
 
-#### Exclusive File Ownership
-* `Data/DbInitializer.cs` & `Data/Migrations/*`
+#### Exclusive File Ownership (ASP.NET Core MVC)
+* `Data/DbInitializer.cs`
 * `Services/AuthService.cs`
 * `Services/MediaUploadService.cs`
-* `Components/Layout/AppShellLayout.razor` & `AppShellLayout.razor.css`
-* `Components/Shared/ToastContainer.razor` & `ToastContainer.razor.css`
-* `Components/Pages/Home.razor`
-* `Components/Pages/Auth.razor` & `Auth.razor.css`
-* `Components/Pages/Account.razor` & `Account.razor.css`
-* Deletion of `Counter.razor`, `Weather.razor`, `NavMenu.razor`, `NavMenu.razor.css`, `wwwroot/sync.js`
+* `Controllers/AppControllerBase.cs`, `HomeController.cs`, `AuthController.cs`, `AccountController.cs`
+* `Views/Shared/_Layout.cshtml`, `_AppShellLayout.cshtml`, `_ToastBanner.cshtml`, `_BrandLogo.cshtml`, `_Icon.cshtml`
+* `Views/Home/Index.cshtml`, `Loading.cshtml`, `Error.cshtml`
+* `Views/Auth/Index.cshtml`
+* `Views/Account/Index.cshtml`
+* `wwwroot/js/app.js` & `wwwroot/css/mvc-enhancements.css`
 
 #### Mocking Strategy
 * Register temporary stub implementations for `IPetPassportService`, `ISupplyService`, `ISearchService`, and `IPlaceDirectoryService` in a local dev branch test harness (or temporary DI block) returning empty/fixture lists.
@@ -164,15 +164,15 @@ public interface IGeocodingService
 **Focus:** Multi-pet data CRUD, vaccination/health records management, and the interactive Care Calendar component.
 
 #### Assigned Modules & Responsibilities
-- [ ] Implement `Services/PetPassportService.cs` against `PetKoYanDbContext` with ownership verification (`pet.UserId == userId`), cascade deletion of health records, and monthly upcoming appointment queries.
-- [ ] Build `Components/Shared/CareCalendar.razor`:
+- [x] Implement `Services/PetPassportService.cs` against `PetKoYanDbContext` with ownership verification (`pet.UserId == userId`), cascade deletion of health records, and monthly upcoming appointment queries.
+- [x] Build `Components/Shared/CareCalendar.razor`:
   * Month/Year Previous & Next navigation (no longer locked to `DateTime.Now`).
   * Highlight today and appointment days; render clickable upcoming appointments list.
   * Emit `EventCallback<HealthRecord>` when an appointment is clicked so Dashboard and Passport can jump directly to it.
-- [ ] Build `Components/Shared/HealthRecordCard.razor`:
+- [x] Build `Components/Shared/HealthRecordCard.razor`:
   * Supports both `Editable="true"` (Passport view: inline edit, add record, delete confirmation, status dropdown) and `Editable="false"` (Dashboard preview card).
   * Empty state when a pet has 0 health records.
-- [ ] Build `Components/Pages/PetPassport.razor` (`/passport`):
+- [x] Build `Components/Pages/PetPassport.razor` (`/passport`):
   * Multi-pet pager with flip animation, Add Pet, and Remove Pet confirmation (disabled when 1 pet left).
   * Validated `<EditForm>` for pet details (explicit Save instead of writing to disk on every keystroke) + loading spinner during photo upload.
   * Calls `IMediaUploadService` for pet photo changes (and deletes old replaced photo).
@@ -189,19 +189,19 @@ public interface IGeocodingService
 
 ---
 
-### Member 3 — Dashboard Overview, Supply Checklist & Global Search (`track/dashboard-supplies`)
+### Member 3 — Dashboard Overview, Supply Checklist & Global Search (`track/dashboard-supplies`) — **MVC Completed**
 **Focus:** Inventory checklist CRUD, Dashboard home overview, and unified cross-app Global Search.
 
 #### Assigned Modules & Responsibilities
-- [ ] Implement `Services/SupplyService.cs` against `PetKoYanDbContext` (per-user CRUD, status transitions `Needed`/`Bought`/`Low`, default starter items for new accounts).
-- [ ] Implement `Services/SearchService.cs` searching across the user's pets, health records, supply items, and pet-friendly places (respecting admin vs. user scope) and returning `SearchResultItem` links.
-- [ ] Build `Components/Shared/GlobalSearch.razor` (debounced search bar, categorized dropdown results with icons, clear button, click-to-navigate to `/passport`, `/supplies`, or `/directory`, plus "No results found" empty state).
-- [ ] Build `Components/Pages/Supplies.razor` (`/supplies`):
-  * Interactive status dropdown menu (`Needed`, `Bought`, `Running low`) with outside-click/Escape close.
-  * Inline edit mode (rename/remove items), add new item form with validation, live progress bar (`bought / total`), and empty state.
-- [ ] Build `Components/Pages/Dashboard.razor` (`/dashboard`):
-  * Multi-pet passport flip card stack synced with `AppSessionState.ActivePetIndex`.
-  * Embedded `<CareCalendar />`, `<HealthRecordCard Editable="false" />`, and Supply List overview card with status badges.
+- [x] Implement `Services/SupplyService.cs` against `PetKoYanDbContext` (per-user CRUD, status transitions `Needed`/`Bought`/`Low`, validation, default starter items seeding via `EnsureStarterSuppliesAsync`).
+- [x] Implement `Services/SearchService.cs` searching across the user's pets, health records, supply items, and pet-friendly places (respecting admin vs. user scope) and returning categorized `SearchResultItem` links.
+- [x] Build `Views/Shared/_GlobalSearch.cshtml` + `Controllers/SearchController.cs` + debounced search UI in `wwwroot/js/app.js` (categorized dropdown results grouped by Pets / Health Records / Supplies / Places with category icons, clear button, Escape/outside-click close, request cancellation, and "No results found" empty state).
+- [x] Build `Controllers/SuppliesController.cs` + `Views/Supplies/Index.cshtml` (`/Supplies`):
+  * Interactive status dropdown menu (`Needed`, `Bought`, `Running low`) with outside-click/Escape close and selected state.
+  * Inline edit mode (rename/remove items + cancel), validated add new item form, live progress bar (`bought / total`) with status breakdown, and empty state with starter essentials seeding.
+- [x] Build `Controllers/DashboardController.cs` + `Views/Dashboard/Index.cshtml` (`/Dashboard`):
+  * Multi-pet passport flip card stack synced with `PetKoYan.ActivePetIndex` cookie & 3D flip animation (plus zero-pet safeguard).
+  * Embedded `_CareCalendar`, `_HealthRecordCard` (`Editable = false`), and Supply List overview card with color-coded status badges.
 
 #### Exclusive File Ownership
 * `Services/SupplyService.cs`

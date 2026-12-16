@@ -1,0 +1,638 @@
+/* ============================================================================
+ * PetKo'Yan! — MVC Layout & Component Enhancements (mvc-enhancements.css)
+ * ============================================================================
+ * Layered gently on top of wwwroot/app.css so standard ASP.NET Core MVC
+ * anchor links (<a>), Toast notifications, Care Calendar month arrows, and
+ * search dropdown links match the original scrapbook aesthetic identically.
+ * ============================================================================ */
+
+/* Ensure <a> elements styled with .button match <button> alignment */
+a.button {
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Keep sidebar navigation items & label left-aligned on desktop */
+.sidebar nav a.button {
+    display: flex;
+    justify-content: flex-start;
+    text-align: left;
+}
+
+.sidebar .nav-label {
+    text-align: left;
+}
+
+@media (max-width: 850px) {
+    .sidebar nav a.button {
+        justify-content: center;
+    }
+}
+
+.mvc-tab-link {
+    display: grid !important;
+    place-items: center;
+    text-align: center;
+}
+
+.mvc-block-link {
+    display: block !important;
+    text-align: center;
+    font-weight: 800;
+}
+
+/* Global Search grouped dropdown results & empty state */
+.mvc-search-clear.hidden {
+    display: none;
+}
+
+.mvc-search-group + .mvc-search-group {
+    border-top: 2px solid var(--line);
+}
+
+.mvc-search-group-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 14px 6px;
+    background: var(--cream);
+    color: var(--terracotta);
+    font: 800 10px/1 Quicksand, sans-serif;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.mvc-search-group-count {
+    min-width: 20px;
+    height: 18px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--yellow);
+    color: var(--dark-chocolate);
+    display: inline-grid;
+    place-items: center;
+    font-size: 10px;
+}
+
+.mvc-search-result-link {
+    border: 0;
+    border-bottom: 1px dashed var(--line);
+    width: 100%;
+    color: var(--ink);
+    text-align: left;
+    cursor: pointer;
+    background: transparent;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 11px;
+    padding: 11px 14px;
+    display: grid;
+    text-decoration: none;
+}
+
+.mvc-search-group .mvc-search-result-link:last-child {
+    border-bottom: 0;
+}
+
+.mvc-search-result-link:hover,
+.mvc-search-result-link:focus-visible {
+    background: var(--cream);
+}
+
+.mvc-search-result-link > span:nth-child(2) {
+    min-width: 0;
+    display: grid;
+}
+
+.mvc-search-result-link strong,
+.mvc-search-result-link small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.search-result-icon.health {
+    background: var(--coral);
+    color: #fff;
+}
+
+.search-result-icon.places {
+    background: var(--teal);
+    color: #fff;
+}
+
+.mvc-search-empty {
+    padding: 18px 16px;
+    text-align: center;
+    display: grid;
+    gap: 4px;
+    color: var(--ink);
+}
+
+.mvc-search-empty strong {
+    font-size: 13px;
+    color: var(--terracotta);
+}
+
+.mvc-search-empty small {
+    font-size: 11px;
+    opacity: 0.78;
+}
+
+/* Care Calendar month navigation arrows & appointment links */
+.calendar-top .calendar-nav-controls {
+    display: flex;
+    flex-direction: row;
+    gap: 6px;
+}
+
+.calendar-nav-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    background: var(--cream);
+    border: 2px solid var(--line);
+    color: var(--terracotta);
+    display: grid;
+    place-items: center;
+    transition: transform 0.15s, background 0.15s;
+}
+
+.calendar-nav-btn:hover {
+    background: var(--yellow);
+    transform: translateY(-1px);
+}
+
+.calendar-day-cell {
+    aspect-ratio: 1.25;
+    min-height: 24px;
+    color: var(--ink);
+    background: var(--cream);
+    border-radius: 6px;
+    place-items: center;
+    font-size: 11px;
+    font-weight: 800;
+    display: grid;
+    text-decoration: none;
+}
+
+.calendar-appt-link {
+    border: 1px dashed var(--terracotta);
+    width: 100%;
+    color: var(--ink);
+    background: var(--cream);
+    text-align: left;
+    border-radius: 8px;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 9px;
+    display: grid;
+    text-decoration: none;
+}
+
+.calendar-appt-link:hover {
+    background: var(--yellow);
+}
+
+.calendar-appt-link span {
+    color: var(--terracotta);
+    font: 800 8px Quicksand;
+}
+
+.calendar-appt-link strong {
+    font-size: 10px;
+}
+
+/* Supply status menu buttons inside <form> wrappers */
+.status-options.hidden {
+    display: none;
+}
+
+.status-options form {
+    display: grid;
+}
+
+.status-options form button,
+.status-options > button {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.status-options form button.is-selected,
+.status-options > button.is-selected {
+    font-weight: 900;
+    box-shadow: inset 0 0 0 2px var(--dark-chocolate);
+}
+
+.mvc-opt-check.hidden,
+.supply-item.hidden {
+    display: none;
+}
+
+/* Member 3: Supplies validation, empty state, toolbar & status summary */
+.mvc-inline-validation {
+    margin: 0 0 14px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    border: 2px solid var(--coral);
+    background: #fff3ef;
+    color: var(--dark-chocolate);
+    font: 800 12px/1.4 Quicksand, sans-serif;
+}
+
+.mvc-supplies-empty {
+    padding: 24px 18px;
+    border: 2px dashed var(--line);
+    border-radius: 16px;
+    background: var(--cream);
+    text-align: center;
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+}
+
+.mvc-supplies-empty-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: var(--yellow);
+    color: var(--dark-chocolate);
+    display: grid;
+    place-items: center;
+    border: 2px solid var(--dark-chocolate);
+}
+
+.mvc-supplies-empty strong {
+    font-size: 15px;
+    color: var(--terracotta);
+}
+
+.mvc-supplies-empty p {
+    margin: 0 0 6px;
+    font-size: 12px;
+    opacity: 0.8;
+    max-width: 300px;
+}
+
+.mvc-supply-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.mvc-supply-stats {
+    margin-top: 14px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+}
+
+.mvc-stat-pill,
+.mvc-status-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font: 800 10px/1.2 Quicksand, sans-serif;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+}
+
+.mvc-stat-pill.bought,
+.mvc-status-badge.bought {
+    background: var(--sage);
+    color: #fff;
+}
+
+.mvc-stat-pill.low,
+.mvc-status-badge.low {
+    background: var(--yellow);
+    color: var(--dark-chocolate);
+}
+
+.mvc-stat-pill.needed,
+.mvc-status-badge.needed {
+    background: var(--coral);
+    color: #fff;
+}
+
+/* Member 3: Dashboard Supply Overview card badges & count */
+.mvc-overview-supplies-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.mvc-overview-supply-count {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--cream);
+    border: 2px solid var(--line);
+    color: var(--terracotta);
+    font: 800 11px/1 Quicksand, sans-serif;
+    white-space: nowrap;
+}
+
+.mvc-overview-supply-row {
+    display: grid !important;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+}
+
+.mvc-overview-supply-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mvc-overview-more {
+    display: block;
+    margin-top: 4px;
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--terracotta);
+}
+
+/* Automatic Overdue Health Appointment Status Badges & Calendar Highlights */
+.status.overdue {
+    color: #fff;
+    background: var(--coral);
+}
+
+.calendar-grid .overdue-day {
+    outline: 3px solid var(--coral);
+    outline-offset: -3px;
+}
+
+.calendar-grid .overdue-day:after {
+    background: var(--coral);
+}
+
+.calendar-appt-link.overdue {
+    border-color: var(--coral);
+    background: #fff3ef;
+}
+
+.calendar-appt-link.overdue:hover {
+    background: #ffe4dc;
+}
+
+.calendar-appt-badge {
+    justify-self: end;
+}
+
+.calendar-note.has-overdue {
+    background: rgba(217, 107, 82, 0.14);
+    color: var(--dark-chocolate);
+}
+
+.calendar-note.has-overdue span {
+    background: var(--coral);
+}
+
+/* Seamless, Jitter-Free Two-Phase 3D Card Flip (Dashboard & Pet Passport) */
+.passport-stack,
+.passport-book-stage {
+    perspective: 1650px;
+    perspective-origin: 50% 50%;
+    position: relative;
+    overflow: visible;
+}
+
+.passport-stack {
+    min-height: 382px;
+}
+
+.passport-book-stage {
+    min-height: 600px;
+}
+
+/* Keep fixed image dimensions stable so swapping pets never causes layout shifts */
+.overview-passport > img,
+.passport-card .polaroid img {
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+}
+
+/* GPU-composited flipping surface (animates transform & opacity only) */
+#dashboard-passport-flipper,
+.card-flip-surface {
+    transform-origin: center center;
+    transform-style: preserve-3d;
+    transform: translateZ(0);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    will-change: transform, opacity;
+}
+
+.card-flip-out-next {
+    animation: mvc-card-flip-out-next 0.20s ease-in forwards !important;
+}
+
+.card-flip-in-next {
+    animation: mvc-card-flip-in-next 0.21s ease-out forwards !important;
+}
+
+.card-flip-out-previous {
+    animation: mvc-card-flip-out-previous 0.20s ease-in forwards !important;
+}
+
+.card-flip-in-previous {
+    animation: mvc-card-flip-in-previous 0.21s ease-out forwards !important;
+}
+
+@keyframes mvc-card-flip-out-next {
+    0% {
+        transform: translateZ(0) rotateY(0deg);
+        opacity: 1;
+    }
+    100% {
+        transform: translateZ(0) rotateY(-90deg);
+        opacity: 0;
+    }
+}
+
+@keyframes mvc-card-flip-in-next {
+    0% {
+        transform: translateZ(0) rotateY(90deg);
+        opacity: 0;
+    }
+    100% {
+        transform: translateZ(0) rotateY(0deg);
+        opacity: 1;
+    }
+}
+
+@keyframes mvc-card-flip-out-previous {
+    0% {
+        transform: translateZ(0) rotateY(0deg);
+        opacity: 1;
+    }
+    100% {
+        transform: translateZ(0) rotateY(90deg);
+        opacity: 0;
+    }
+}
+
+@keyframes mvc-card-flip-in-previous {
+    0% {
+        transform: translateZ(0) rotateY(-90deg);
+        opacity: 0;
+    }
+    100% {
+        transform: translateZ(0) rotateY(0deg);
+        opacity: 1;
+    }
+}
+
+/* Keep hidden confirmation overlays closed despite the later base CSS rule */
+.confirmation-overlay.hidden {
+    display: none;
+}
+
+/* Confirmation dialog save button (non-destructive) */
+.save-confirmation {
+    color: #fff;
+    background: var(--sage);
+    box-shadow: 0 4px 0 var(--dark-chocolate);
+}
+
+.mvc-save-health-btn {
+    color: #fff !important;
+    background: var(--terracotta) !important;
+    border-style: solid !important;
+}
+
+.mvc-empty-note {
+    padding: 12px 4px;
+    font-size: 12px;
+    font-weight: 700;
+    opacity: 0.75;
+}
+
+.mvc-detail-address {
+    margin-top: 6px;
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--terracotta);
+}
+
+/* Toast Notification Banner */
+.mvc-toast {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 250;
+    max-width: min(380px, calc(100vw - 40px));
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border-radius: 14px;
+    border: 3px solid var(--yellow);
+    box-shadow: 6px 7px 0 var(--dark-chocolate);
+    font: 800 13px Quicksand, sans-serif;
+    animation: rise 0.25s ease-out;
+}
+
+.mvc-toast-success {
+    background: var(--sage);
+    color: #fff;
+}
+
+.mvc-toast-error {
+    background: var(--coral);
+    color: #fff;
+}
+
+.mvc-toast-info {
+    background: var(--paper);
+    color: var(--ink);
+}
+
+.mvc-toast-close {
+    background: transparent;
+    border: 0;
+    color: inherit;
+    cursor: pointer;
+    padding: 4px;
+    display: grid;
+    place-items: center;
+    margin-left: auto;
+}
+
+/* Keep hidden map overlays hidden despite their base display rules */
+.map-pin-instruction.hidden,
+.map-view-control.hidden,
+.venue-photo-upload > span.hidden {
+    display: none;
+}
+
+/* Bigger average rating on place cards */
+.venue-meta .venue-rating {
+    font-size: 15px;
+}
+
+/* One review per user: hide the form until Edit is pressed */
+.review-form.hidden,
+.review-form .text-button.hidden {
+    display: none;
+}
+
+.review-list article .review-edit-btn {
+    display: block;
+    margin-top: 8px;
+}
+
+/* Keep map overlays (Full view, campus label) underneath dialog backdrops */
+.map-card {
+    isolation: isolate;
+}
+
+/* Place type dropdown: arrow inset from the edge */
+.admin-place-form select {
+    -webkit-appearance: none;
+    appearance: none;
+    padding-right: 42px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%235a2e25' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 16px center;
+}
+
+/* Home pet passport card: tilt on hover, whole card opens the passport */
+#dashboard-passport-flipper {
+    transition: transform 0.2s;
+}
+
+#dashboard-passport-flipper.flip-idle:hover {
+    transform: rotate(0.7deg) translateY(-3px);
+}
+
+.overview-passport .open-link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+}
+
+.overview-passport .dashboard-pager {
+    position: relative;
+    z-index: 1;
+    width: fit-content;
+}
+
+/* Global search: hide the browser's built-in clear button, keep only ours */
+.global-search input::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+}

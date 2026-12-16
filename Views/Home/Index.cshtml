@@ -1,0 +1,23 @@
+@*
+    Opening Cover View (Views/Home/Index.cshtml)
+    Rendered by HomeController.Index() at GET /.
+*@
+@{
+    ViewData["Title"] = "Welcome";
+}
+
+<main class="cover swirl-bg">
+    <div class="cloud cloud-tl"></div>
+    <div class="cloud cloud-tr"></div>
+    <div class="cloud cloud-bl"></div>
+    <div class="cloud cloud-br"></div>
+
+    <div class="cover-content">
+        <span class="eyebrow">Passport for Your Pets!</span>
+        @await Html.PartialAsync("_BrandLogo", false)
+        <a asp-controller="Home" asp-action="Loading" class="button sticker-button">
+            <span>Open Passport</span>
+            <span class="book-mark" aria-hidden="true">▤</span>
+        </a>
+    </div>
+</main>

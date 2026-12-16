@@ -1,0 +1,84 @@
+@*
+    Reusable SVG Icon Partial
+    Usage: @await Html.PartialAsync("_Icon", ("paw", 20))
+    Keeping all vector icons in one partial avoids duplicating SVG markup across views.
+*@
+@model (string Name, int Size)
+
+<svg class="icon" width="@Model.Size" height="@Model.Size" viewBox="0 0 24 24" aria-hidden="true">
+    @switch (Model.Name)
+    {
+        case "search":
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-4-4" />
+            break;
+        case "close":
+            <path d="M6 6l12 12M18 6 6 18" />
+            break;
+        case "paw":
+            <ellipse cx="8" cy="7" rx="2.3" ry="3" />
+            <ellipse cx="16" cy="7" rx="2.3" ry="3" />
+            <ellipse cx="4.5" cy="12" rx="2" ry="2.7" />
+            <ellipse cx="19.5" cy="12" rx="2" ry="2.7" />
+            <path d="M7 18c0-3 2.2-5 5-5s5 2 5 5c0 2-1.8 3-5 3s-5-1-5-3Z" />
+            break;
+        case "mail":
+            <rect x="3" y="5" width="18" height="14" rx="3" />
+            <path d="m4 7 8 6 8-6" />
+            break;
+        case "lock":
+            <rect x="5" y="10" width="14" height="11" rx="3" />
+            <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+            break;
+        case "user":
+            <circle cx="12" cy="8" r="4" />
+            <path d="M4 21c.6-5 3-7 8-7s7.4 2 8 7" />
+            break;
+        case "edit":
+            <path d="m4 20 4.5-1L19 8.5 15.5 5 5 15.5 4 20Z" />
+            <path d="m13.8 6.7 3.5 3.5" />
+            break;
+        case "check":
+            <path d="m5 12 4 4L19 6" />
+            break;
+        case "alert":
+            <path d="M12 7v6" />
+            <path d="M12 17h.01" />
+            break;
+        case "plus":
+            <path d="M12 5v14M5 12h14" />
+            break;
+        case "left":
+            <path d="m15 18-6-6 6-6" />
+            break;
+        case "right":
+            <path d="m9 18 6-6-6-6" />
+            break;
+        case "down":
+            <path d="m6 9 6 6 6-6" />
+            break;
+        case "calendar":
+            <rect x="3" y="5" width="18" height="16" rx="3" />
+            <path d="M7 3v4M17 3v4M3 10h18" />
+            break;
+        case "location":
+            <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" />
+            <circle cx="12" cy="10" r="2.5" />
+            break;
+        case "heart":
+            <path d="M20.8 5.7c-2.5-2.7-6.6-1.5-8.8 1.2-2.2-2.7-6.3-3.9-8.8-1.2C.2 9 2.3 14.2 12 21c9.7-6.8 11.8-12 8.8-15.3Z" />
+            break;
+        case "bag":
+            <path d="M5 8h14l-1 13H6L5 8Z" />
+            <path d="M9 9V6a3 3 0 0 1 6 0v3" />
+            break;
+        case "passport":
+            <rect x="5" y="3" width="14" height="18" rx="2" />
+            <circle cx="12" cy="11" r="3" />
+            <path d="M9 11h6M12 8v6" />
+            break;
+        case "maximize":
+            <path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5" />
+            break;
+    }
+</svg>

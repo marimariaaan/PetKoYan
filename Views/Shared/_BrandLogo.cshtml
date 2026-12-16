@@ -1,0 +1,10 @@
+@*
+    Reusable PetKo'Yan! Brand Logo Partial
+    Pass `true` for compact sizing (sidebar/loading screen) or `false` for full hero sizing.
+*@
+@model bool
+
+<div class="logo @(Model ? "logo-compact" : "")" aria-label="PetKoYan!">
+    <span>PetKo</span>
+    <span>‘Yan!</span>
+</div>

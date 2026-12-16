@@ -1,0 +1,34 @@
+@*
+    Reusable Global Search Partial (Views/Shared/_GlobalSearch.cshtml)
+    Rendered inside _AppShellLayout.cshtml topbar.
+    Powered by GET /Search/Query?q=... and debounced client behavior in wwwroot/js/app.js.
+*@
+@model bool
+@{
+    var isAdmin = Model;
+    var placeholder = isAdmin
+        ? "Search map places..."
+        : "Search pets, health records, supplies, or places...";
+}
+
+<div class="global-search" id="global-search-box" role="search">
+    @await Html.PartialAsync("_Icon", ("search", 20))
+    <input id="global-search-input"
+           type="search"
+           autocomplete="off"
+           aria-label="Search journal"
+           aria-controls="global-search-results"
+           aria-expanded="false"
+           placeholder="@placeholder" />
+    <button type="button"
+            class="button mvc-search-clear hidden"
+            id="global-search-clear"
+            aria-label="Clear search"
+            title="Clear search">
+        @await Html.PartialAsync("_Icon", ("close", 17))
+    </button>
+    <div class="search-results hidden"
+         id="global-search-results"
+         role="listbox"
+         aria-label="Search results"></div>
+</div>

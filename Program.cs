@@ -1,110 +1,111 @@
-using System.Text.Json;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using PetKoYan.Components;
 using PetKoYan.Data;
-using PetKoYan.State;
+using PetKoYan.Models;
+using PetKoYan.Services;
+using PetKoYan.Services.Contracts;
+
+// ============================================================================
+// PetKo'Yan! — ASP.NET Core MVC Entry Point (Program.cs)
+// ============================================================================
+// This file configures:
+//   1. Dependency Injection (DI): MVC Controllers + Views, SQLite Database,
+//      Cookie Authentication, and Business Logic Services.
+//   2. Database Initialization: Creates petkoyan.db and migrates legacy data
+//      from data.json on first run.
+//   3. HTTP Middleware Pipeline: HTTPS, static files, routing, auth, and
+//      conventional MVC routes ({controller=Home}/{action=Index}/{id?}).
+// ============================================================================
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-builder.Services.AddRazorComponents()
-    .AddInteractiveServerComponents();
-builder.Services.AddHttpClient();
+// ----------------------------------------------------------------------------
+// 1. Register MVC (Models, Views, Controllers)
+// ----------------------------------------------------------------------------
+builder.Services.AddControllersWithViews();
 
-// Shared Contracts (Pre-Split Setup): SQLite DbContext & Scoped UI State
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? "Data Source=petkoyan.db";
-builder.Services.AddDbContext<PetKoYanDbContext>(options => options.UseSqlite(connectionString));
-builder.Services.AddScoped<AppSessionState>();
-builder.Services.AddScoped<ToastService>();
+// ----------------------------------------------------------------------------
+// 2. Register Database Context (EF Core + SQLite)
+// ----------------------------------------------------------------------------
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+                       ?? "Data Source=petkoyan.db";
+builder.Services.AddDbContext<PetKoYanDbContext>(options =>
+    options.UseSqlite(connectionString));
+
+// ----------------------------------------------------------------------------
+// 3. Register Cookie Authentication
+// ----------------------------------------------------------------------------
+// When a user logs in through AuthController, ASP.NET Core writes an encrypted
+// auth cookie containing their UserId, Username, OwnerName, and Role (User/Admin).
+// This keeps users logged in across browser refreshes and protects [Authorize] actions.
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.LoginPath = "/Auth";
+        options.LogoutPath = "/Auth/Logout";
+        options.AccessDeniedPath = "/Directory";
+        options.ExpireTimeSpan = TimeSpan.FromDays(7);
+        options.SlidingExpiration = true;
+        options.Cookie.HttpOnly = true;
+        options.Cookie.Name = "PetKoYan.Auth";
+    });
+
+builder.Services.AddAuthorization();
+
+// ----------------------------------------------------------------------------
+// 4. Register Application Services (Business Logic Layer)
+// ----------------------------------------------------------------------------
+// Controllers stay thin and readable by delegating all database queries,
+// password hashing, file uploads, and geocoding to these services.
+builder.Services.AddSingleton<IPasswordHasher<UserAccount>, PasswordHasher<UserAccount>>();
+builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IMediaUploadService, MediaUploadService>();
+builder.Services.AddScoped<IPetPassportService, PetPassportService>();
+builder.Services.AddScoped<ISupplyService, SupplyService>();
+builder.Services.AddScoped<IPlaceDirectoryService, PlaceDirectoryService>();
+builder.Services.AddScoped<ISearchService, SearchService>();
+
+// Typed HttpClient for OpenStreetMap Nominatim address-to-coordinates lookup
+builder.Services.AddHttpClient<IGeocodingService, GeocodingService>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(10);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("PetKoYanApp/1.0");
+});
 
 var app = builder.Build();
 
-var dataFilePath = Path.Combine(app.Environment.ContentRootPath, "data.json");
-var uploadsDir = Path.Combine(app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot"), "uploads");
-Directory.CreateDirectory(uploadsDir);
+// ----------------------------------------------------------------------------
+// 5. Initialize SQLite Database & Seed Legacy data.json (One-Time Import)
+// ----------------------------------------------------------------------------
+await DbInitializer.InitializeAsync(app.Services, app.Environment.ContentRootPath);
 
-var jsonOptions = new JsonSerializerOptions
-{
-    PropertyNameCaseInsensitive = true,
-    WriteIndented = true
-};
-
-AppData LoadData()
-{
-    if (!File.Exists(dataFilePath)) return new AppData();
-    try
-    {
-        return JsonSerializer.Deserialize<AppData>(File.ReadAllText(dataFilePath), jsonOptions) ?? new AppData();
-    }
-    catch { return new AppData(); }
-}
-
-void SaveData(AppData data)
-{
-    File.WriteAllText(dataFilePath, JsonSerializer.Serialize(data, jsonOptions));
-}
-
-// Configure the HTTP request pipeline.
+// ----------------------------------------------------------------------------
+// 6. Configure the HTTP Request Pipeline (Order Matters!)
+// ----------------------------------------------------------------------------
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Error", createScopeForErrors: true);
+    app.UseExceptionHandler("/Home/Error");
     app.UseHsts();
 }
 
 app.UseHttpsRedirection();
+app.UseStaticFiles();      // Serves CSS, JS, images, and /uploads/* from wwwroot/
 
-app.UseStaticFiles();
+app.UseRouting();          // Matches incoming URLs to MVC Controller actions
+app.UseAuthentication();   // Reads the encrypted login cookie into HttpContext.User
+app.UseAuthorization();    // Enforces [Authorize] and [Authorize(Roles = "...")]
 
-app.UseAntiforgery();
-
-app.MapGet("/api/data", () => Results.Ok(LoadData()));
-
-app.MapPost("/api/data", (AppData updatedData) =>
-{
-    var existing = LoadData();
-    foreach (var kv in updatedData.RawStorage)
-    {
-        existing.RawStorage[kv.Key] = kv.Value;
-    }
-    SaveData(existing);
-    return Results.Ok(existing);
-});
-
-app.MapPost("/api/upload-base64", async (UploadBase64Request req) =>
-{
-    if (string.IsNullOrWhiteSpace(req.Base64Data))
-        return Results.BadRequest(new { error = "Empty image data" });
-
-    var raw = req.Base64Data;
-    var ext = ".jpg";
-    if (raw.StartsWith("data:image/png", StringComparison.OrdinalIgnoreCase)) ext = ".png";
-    else if (raw.StartsWith("data:image/webp", StringComparison.OrdinalIgnoreCase)) ext = ".webp";
-    else if (raw.StartsWith("data:image/gif", StringComparison.OrdinalIgnoreCase)) ext = ".gif";
-
-    var commaIdx = raw.IndexOf(',');
-    if (commaIdx >= 0) raw = raw[(commaIdx + 1)..];
-
-    byte[] bytes;
-    try { bytes = Convert.FromBase64String(raw); }
-    catch { return Results.BadRequest(new { error = "Invalid base64 image" }); }
-
-    var fileName = $"{Guid.NewGuid()}{ext}";
-    await File.WriteAllBytesAsync(Path.Combine(uploadsDir, fileName), bytes);
-    return Results.Ok(new { url = $"/uploads/{fileName}" });
-});
-
-app.MapStaticAssets();
-app.MapRazorComponents<App>()
-    .AddInteractiveServerRenderMode();
+// Conventional MVC route:
+//   /               -> HomeController.Index()
+//   /Auth           -> AuthController.Index()
+//   /Dashboard      -> DashboardController.Index()
+//   /Passport       -> PassportController.Index()
+//   /Supplies       -> SuppliesController.Index()
+//   /Directory      -> DirectoryController.Index()
+//   /Account        -> AccountController.Index()
+app.MapControllerRoute(
+    name: "default",
+    pattern: "{controller=Home}/{action=Index}/{id?}");
 
 app.Run();
-
-public class AppData
-{
-    public Dictionary<string, string> RawStorage { get; set; } = new();
-}
-
-public class UploadBase64Request
-{
-    public string Base64Data { get; set; } = string.Empty;
-}
