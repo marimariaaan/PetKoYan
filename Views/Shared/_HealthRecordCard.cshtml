@@ -68,9 +68,9 @@
                                         <button type="button"
                                                 class="vaccine-sticker-card"
                                                 data-sticker-preview="@rec.StickerPhotoUrl"
-                                                data-sticker-title="@(string.IsNullOrWhiteSpace(displayValue) ? "Vaccine Sticker" : $"{displayValue} — Sticker")"
-                                                title="Click to zoom vaccine sticker">
-                                            <img src="@rec.StickerPhotoUrl" alt="Vaccine sticker" />
+                                                data-sticker-title="@(string.IsNullOrWhiteSpace(displayValue) ? "Vaccine Sticker / Certificate" : $"{displayValue} — Proof")"
+                                                title="Click to zoom sticker or certificate">
+                                            <img src="@rec.StickerPhotoUrl" alt="Vaccine sticker or certificate" />
                                         </button>
                                     }
                                     <div class="sticker-edit-bar">
@@ -80,9 +80,9 @@
                                                 data-record-id="@rec.Id"
                                                 data-pet-index="@Model.ActivePetIndex"
                                                 data-return-edit="true"
-                                                data-record-name="@(string.IsNullOrWhiteSpace(displayValue) ? "Vaccine Sticker" : displayValue)">
+                                                data-record-name="@(string.IsNullOrWhiteSpace(displayValue) ? "Vaccine Proof" : displayValue)">
                                             @await Html.PartialAsync("_Icon", ("camera", 14))
-                                            <span>@(string.IsNullOrWhiteSpace(rec.StickerPhotoUrl) ? "Scan sticker" : "Rescan")</span>
+                                            <span>@(string.IsNullOrWhiteSpace(rec.StickerPhotoUrl) ? "Scan sticker / cert" : "Rescan")</span>
                                         </button>
                                         <button type="button"
                                                 class="sticker-action-pill"
@@ -90,7 +90,7 @@
                                                 data-record-id="@rec.Id"
                                                 data-pet-index="@Model.ActivePetIndex"
                                                 data-return-edit="true"
-                                                data-record-name="@(string.IsNullOrWhiteSpace(displayValue) ? "Vaccine Sticker" : displayValue)">
+                                                data-record-name="@(string.IsNullOrWhiteSpace(displayValue) ? "Vaccine Proof" : displayValue)">
                                             @await Html.PartialAsync("_Icon", ("upload", 14))
                                             <span>@(string.IsNullOrWhiteSpace(rec.StickerPhotoUrl) ? "Upload & cut" : "Replace")</span>
                                         </button>
@@ -208,9 +208,9 @@
                                     <button type="button"
                                             class="vaccine-sticker-card"
                                             data-sticker-preview="@rec.StickerPhotoUrl"
-                                            data-sticker-title="@($"{rec.Name} — Sticker")"
-                                            title="Click to view full sticker">
-                                        <img src="@rec.StickerPhotoUrl" alt="@($"{rec.Name} vaccine sticker")" />
+                                            data-sticker-title="@($"{rec.Name} — Sticker / Certificate")"
+                                            title="Click to view full sticker or certificate">
+                                        <img src="@rec.StickerPhotoUrl" alt="@($"{rec.Name} vaccine sticker or certificate")" />
                                     </button>
                                 </div>
                             }

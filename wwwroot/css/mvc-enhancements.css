@@ -913,7 +913,7 @@ a.button {
     border: 1px solid var(--line);
 }
 
-/* Aesthetic die-cut vaccine sticker card (cohesive 2.4:1 aspect ratio) */
+/* Aesthetic die-cut vaccine sticker / certificate card (preserves 2.4:1 sticker or 4:3 certificate ratio) */
 .vax-sticker-display,
 .sticker-edit-section {
     margin-top: 8px;
@@ -921,10 +921,9 @@ a.button {
 
 .vaccine-sticker-card {
     position: relative;
-    display: block;
-    width: 100%;
-    max-width: 228px;
-    aspect-ratio: 2.4 / 1;
+    display: inline-block;
+    width: fit-content;
+    max-width: 236px;
     padding: 4px;
     border: 2px solid var(--line);
     border-radius: 10px;
@@ -950,11 +949,41 @@ a.button {
 }
 
 .vaccine-sticker-card img {
-    width: 100%;
-    height: 100%;
     display: block;
-    object-fit: cover;
+    width: 100%;
+    max-width: 224px;
+    max-height: 172px;
+    height: auto;
+    object-fit: contain;
     border-radius: 6px;
+}
+
+/* Format switcher pills (Vaccine Sticker vs Certificate of Vaccination) */
+.sticker-preset-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 4px;
+    border-radius: 12px;
+    background: #f6ebd1;
+    border: 2px solid var(--line);
+}
+
+.sticker-preset-tab {
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--dark-chocolate);
+    font: 800 12px Quicksand, sans-serif;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.sticker-preset-tab.active {
+    background: var(--terracotta);
+    color: #fff;
+    box-shadow: 0 2px 0 var(--dark-chocolate);
 }
 
 /* Sticker Studio Modal (Live Camera + 2.4:1 Cropper) */
@@ -1030,6 +1059,12 @@ a.button {
     display: grid;
     place-items: end center;
     padding-bottom: 6px;
+    transition: width 0.2s ease, aspect-ratio 0.2s ease;
+}
+
+.sticker-guide-frame.is-certificate {
+    width: 72%;
+    aspect-ratio: 4 / 3;
 }
 
 .guide-corner {
@@ -1070,6 +1105,11 @@ a.button {
     background: #fff;
     cursor: grab;
     touch-action: none;
+}
+
+#sticker-crop-canvas.is-certificate {
+    max-width: 390px;
+    aspect-ratio: 4 / 3;
 }
 
 #sticker-crop-canvas:active {

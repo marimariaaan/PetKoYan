@@ -655,6 +655,8 @@
     const studioClose = document.getElementById("sticker-studio-close");
     const cameraStage = document.getElementById("sticker-camera-stage");
     const cameraVideo = document.getElementById("sticker-camera-video");
+    const guideFrame = document.getElementById("sticker-guide-frame");
+    const guideLabel = document.getElementById("sticker-guide-label");
     const captureBtn = document.getElementById("sticker-capture-btn");
     const switchUploadBtn = document.getElementById("sticker-switch-upload-btn");
     const cropStage = document.getElementById("sticker-crop-stage");
@@ -665,13 +667,20 @@
     const retakeBtn = document.getElementById("sticker-retake-btn");
     const studioFileInput = document.getElementById("sticker-studio-file-input");
     const studioTokenForm = document.getElementById("sticker-studio-token-form");
+    const presetTabs = document.querySelectorAll("[data-sticker-preset]");
+
+    const STICKER_PRESETS = {
+        sticker: { width: 720, height: 300, label: "Place vaccine sticker here" },
+        certificate: { width: 960, height: 720, label: "Place certificate of vaccination here" }
+    };
 
     const studioState = {
         recordId: "",
         petIndex: "0",
         returnToEdit: "true",
-        recordName: "Vaccine Sticker",
+        recordName: "Vaccine Proof",
         entryMode: "camera", // "camera" | "upload"
+        preset: "sticker",   // "sticker" (2.4:1) | "certificate" (4:3)
         stream: null,
         image: null,
         rotationDeg: 0,
@@ -684,6 +693,39 @@
         dragOriginX: 0,
         dragOriginY: 0
     };
+
+    function applyStudioPreset(presetKey) {
+        const key = STICKER_PRESETS[presetKey] ? presetKey : "sticker";
+        studioState.preset = key;
+        const cfg = STICKER_PRESETS[key];
+        const isCert = key === "certificate";
+
+        presetTabs.forEach((tab) => {
+            const active = tab.getAttribute("data-sticker-preset") === key;
+            tab.classList.toggle("active", active);
+            tab.setAttribute("aria-selected", active ? "true" : "false");
+        });
+
+        if (guideFrame) guideFrame.classList.toggle("is-certificate", isCert);
+        if (guideLabel) guideLabel.textContent = cfg.label;
+        if (cropCanvas) {
+            cropCanvas.width = cfg.width;
+            cropCanvas.height = cfg.height;
+            cropCanvas.classList.toggle("is-certificate", isCert);
+        }
+
+        studioState.offsetX = 0;
+        studioState.offsetY = 0;
+        if (studioState.image) {
+            renderCropCanvas();
+        }
+    }
+
+    presetTabs.forEach((tab) => {
+        tab.addEventListener("click", () => {
+            applyStudioPreset(tab.getAttribute("data-sticker-preset") || "sticker");
+        });
+    });
 
     function showStudioError(msg) {
         if (!studioError) return;
@@ -834,10 +876,11 @@
                 showStudioError("Camera is still starting — please wait a second or upload a photo instead.");
                 return;
             }
-            // Capture the live video frame, pre-centered on the sticker guide region
+            // Capture the live video frame, pre-centered on the active sticker or certificate frame
             const vw = cameraVideo.videoWidth;
             const vh = cameraVideo.videoHeight;
-            const targetRatio = 720 / 300; // 2.4:1 sticker aspect ratio
+            const cfg = STICKER_PRESETS[studioState.preset] || STICKER_PRESETS.sticker;
+            const targetRatio = cfg.width / cfg.height;
             let cropW = vw * 0.88;
             let cropH = cropW / targetRatio;
             if (cropH > vh * 0.88) {

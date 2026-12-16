@@ -202,34 +202,51 @@
     <div class="sticker-studio-dialog" role="dialog" aria-modal="true" aria-labelledby="sticker-studio-title">
         <div class="sticker-lightbox-header">
             <div>
-                <strong id="sticker-studio-title">Scan Vaccine Sticker</strong>
-                <div class="sticker-studio-sub" id="sticker-studio-sub">Align the vaccine sticker inside the frame</div>
+                <strong id="sticker-studio-title">Scan Sticker or Certificate</strong>
+                <div class="sticker-studio-sub" id="sticker-studio-sub">Align the vaccine sticker or certificate inside the frame</div>
             </div>
             <button type="button" class="sticker-lightbox-close" id="sticker-studio-close" aria-label="Close sticker studio">
                 @await Html.PartialAsync("_Icon", ("close", 18))
             </button>
         </div>
 
+        <div class="sticker-preset-tabs" role="tablist" aria-label="Cut format">
+            <button type="button"
+                    class="sticker-preset-tab active"
+                    data-sticker-preset="sticker"
+                    role="tab"
+                    aria-selected="true">
+                Vaccine Sticker
+            </button>
+            <button type="button"
+                    class="sticker-preset-tab"
+                    data-sticker-preset="certificate"
+                    role="tab"
+                    aria-selected="false">
+                Certificate of Vaccination
+            </button>
+        </div>
+
         <div class="sticker-studio-error hidden" id="sticker-studio-error"></div>
 
-        @* Mode 1: Live Camera with 2.4:1 Sticker Guide Cutout *@
+        @* Mode 1: Live Camera with Sticker (2.4:1) or Certificate (4:3) Guide Cutout *@
         <div class="sticker-camera-stage hidden" id="sticker-camera-stage">
             <div class="sticker-video-shell">
                 <video id="sticker-camera-video" autoplay playsinline muted></video>
                 <div class="sticker-guide-overlay" aria-hidden="true">
-                    <div class="sticker-guide-frame">
+                    <div class="sticker-guide-frame" id="sticker-guide-frame">
                         <span class="guide-corner tl"></span>
                         <span class="guide-corner tr"></span>
                         <span class="guide-corner bl"></span>
                         <span class="guide-corner br"></span>
-                        <span class="guide-label">Place sticker here</span>
+                        <span class="guide-label" id="sticker-guide-label">Place sticker here</span>
                     </div>
                 </div>
             </div>
             <div class="sticker-studio-controls">
                 <button type="button" class="button sticker-capture-btn" id="sticker-capture-btn">
                     @await Html.PartialAsync("_Icon", ("camera", 16))
-                    <span>Capture Sticker</span>
+                    <span>Capture</span>
                 </button>
                 <button type="button" class="button sticker-secondary-btn" id="sticker-switch-upload-btn">
                     @await Html.PartialAsync("_Icon", ("upload", 15))
@@ -238,11 +255,11 @@
             </div>
         </div>
 
-        @* Mode 2: Interactive 2.4:1 Sticker Cropper (for both Camera captures & Uploaded old photos) *@
+        @* Mode 2: Interactive Sticker / Certificate Cropper *@
         <div class="sticker-crop-stage hidden" id="sticker-crop-stage">
             <div class="sticker-crop-frame-wrap">
                 <canvas id="sticker-crop-canvas" width="720" height="300"></canvas>
-                <span class="sticker-crop-tip">Drag to position · Zoom or rotate to fit the sticker</span>
+                <span class="sticker-crop-tip">Drag to position · Zoom, rotate, or switch format above</span>
             </div>
 
             <div class="sticker-crop-sliders">
@@ -258,7 +275,7 @@
             <div class="sticker-studio-controls">
                 <button type="button" class="button sticker-capture-btn" id="sticker-save-crop-btn">
                     @await Html.PartialAsync("_Icon", ("check", 16))
-                    <span>Cut &amp; Save Sticker</span>
+                    <span>Cut &amp; Save</span>
                 </button>
                 <button type="button" class="button sticker-secondary-btn" id="sticker-retake-btn">
                     Retake / Pick Another
