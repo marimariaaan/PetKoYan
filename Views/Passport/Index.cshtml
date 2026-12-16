@@ -1,0 +1,378 @@
+@*
+    Pet Passport View (Views/Passport/Index.cshtml)
+    Rendered by PassportController.Index() at GET /Passport.
+    Displays the active pet's polaroid photo, passport profile details (view or edit form),
+    multi-pet pager, Add/Remove pet actions, and the editable Health Record sidebar.
+*@
+@model PassportViewModel
+@{
+    Layout = "_AppShellLayout";
+    ViewData["Title"] = "Pet Passport";
+    var pet = Model.ActivePet;
+    var petName = string.IsNullOrWhiteSpace(pet.Name) ? "Unnamed Pet" : pet.Name;
+    var todayIso = DateTime.Today.ToString("yyyy-MM-dd");
+    var weightParts = (pet.CurrentWeight ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+    var weightNumber = weightParts.Length > 0 ? weightParts[0] : string.Empty;
+    var weightUnit = weightParts.Length > 1 && weightParts[1].Equals("lbs", StringComparison.OrdinalIgnoreCase) ? "lbs" : "kg";
+    var isExactBirthday = DateOnly.TryParseExact(pet.Birthday, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out _);
+    var hasApproximateAge = !string.IsNullOrWhiteSpace(pet.Birthday) && !isExactBirthday;
+
+}
+
+<div class="dashboard-grid">
+    <section class="passport-column">
+        <div class="page-heading">
+            <h1>Pet Data</h1>
+            <div class="passport-actions">
+                <div class="pet-pager" aria-label="Choose a pet passport">
+                    @if (!Model.IsEditingPet && !Model.IsEditingHealth && Model.Pets.Count > 1)
+                    {
+                        <a asp-controller="Passport"
+                           asp-action="Index"
+                           asp-route-petIndex="@Model.PreviousPetIndex"
+                           data-book-flip-dir="previous"
+                           class="button pager-button"
+                           aria-label="Previous pet">
+                            @await Html.PartialAsync("_Icon", ("left", 17))
+                        </a>
+                    }
+                    else
+                    {
+                        <a asp-controller="Passport"
+                           asp-action="Index"
+                           asp-route-petIndex="@Model.PreviousPetIndex"
+                           class="button pager-button"
+                           aria-label="Previous pet">
+                            @await Html.PartialAsync("_Icon", ("left", 17))
+                        </a>
+                    }
+                    <span>@($"Pet {Model.ActivePetIndex + 1} of {Model.Pets.Count}")</span>
+                    @if (!Model.IsEditingPet && !Model.IsEditingHealth && Model.Pets.Count > 1)
+                    {
+                        <a asp-controller="Passport"
+                           asp-action="Index"
+                           asp-route-petIndex="@Model.NextPetIndex"
+                           data-book-flip-dir="next"
+                           class="button pager-button"
+                           aria-label="Next pet">
+                            @await Html.PartialAsync("_Icon", ("right", 17))
+                        </a>
+                    }
+                    else
+                    {
+                        <a asp-controller="Passport"
+                           asp-action="Index"
+                           asp-route-petIndex="@Model.NextPetIndex"
+                           class="button pager-button"
+                           aria-label="Next pet">
+                            @await Html.PartialAsync("_Icon", ("right", 17))
+                        </a>
+                    }
+                </div>
+
+                <form asp-controller="Passport" asp-action="CreatePet" method="post">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="button add-pet-button">
+                        @await Html.PartialAsync("_Icon", ("plus", 18))
+                        Add another pet
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="passport-book-stage" id="passport-card-stage">
+        <div class="card-flip-surface flip-idle" id="passport-card-flipper">
+        <article class="passport-card flip-idle">
+            <span class="paw-clip">
+                @await Html.PartialAsync("_Icon", ("paw", 34))
+            </span>
+
+            @* Left Polaroid Photo Column *@
+            <div class="photo-side">
+                <div class="polaroid" id="pet-polaroid-box" style="position:relative;">
+                    <img id="pet-photo-preview" src="@pet.PhotoUrl" alt="@($"{petName}'s profile")" />
+
+                    @* Loading Spinner Overlay shown only when Save Pet Details is submitted with a new photo *@
+                    <div id="photo-upload-spinner" class="hidden" aria-live="polite"
+                         style="position:absolute;inset:0;background:rgba(255,250,240,0.82);align-items:center;justify-content:center;flex-direction:column;gap:8px;border-radius:inherit;font-weight:600;z-index:5;">
+                        <span style="width:28px;height:28px;border:3px solid #d6c5b3;border-top-color:#8c4a27;border-radius:50%;animation:spin 0.8s linear infinite;"></span>
+                        <small>Saving photo...</small>
+                    </div>
+
+                    @if (Model.IsEditingPet)
+                    {
+                        <label class="photo-upload" for="pet-photo-input">
+                            @await Html.PartialAsync("_Icon", ("edit", 16))
+                            Change photo
+                        </label>
+                        <small id="photo-format-hint"
+                               style="display:block;text-align:center;margin-top:8px;font-size:11px;color:#5a2e2599;font-weight:700;">
+                            Accepts JPG, PNG, or WebP
+                        </small>
+                    }
+                </div>
+            </div>
+
+            @* Right Pet Profile Details Column *@
+            <div class="pet-details">
+                <span class="micro-label">OFFICIAL PET PASSPORT</span>
+
+                @if (Model.IsEditingPet)
+                {
+                    <form asp-controller="Passport"
+                          asp-action="UpdatePet"
+                          method="post"
+                          enctype="multipart/form-data"
+                          id="pet-edit-form">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="Id" value="@pet.Id" />
+                        <input type="hidden" name="PhotoUrl" value="@pet.PhotoUrl" />
+                        <input type="hidden" name="petIndex" value="@Model.ActivePetIndex" />
+                        <input type="file"
+                               name="photo"
+                               id="pet-photo-input"
+                               accept=".jpg,.jpeg,.png,.webp"
+                               class="hidden" />
+
+                        <div class="editing-fields">
+                            <label>
+                                Pet name (optional)
+                                <input name="Name" value="@pet.Name" placeholder="Your pet's name" />
+                            </label>
+                            <label>
+                                Pet parent
+                                <input name="PetParent" value="@pet.PetParent" readonly tabindex="-1" />
+                            </label>
+                        </div>
+
+                        <div class="detail-grid">
+                            <div>
+                                <span>Animal type *</span>
+                                <input name="AnimalType"
+                                       value="@pet.AnimalType"
+                                       placeholder="e.g. Dog, Cat, Gecko, Axolotl..."
+                                       required
+                                       maxlength="40" />
+                            </div>
+                            <div>
+                                <span>Breed (optional)</span>
+                                <input name="Breed" value="@pet.Breed" placeholder="Breed or scientific name" />
+                            </div>
+                            <div>
+                                <div style="display:flex;justify-content:space-between;align-items:center;border:0;padding:0;">
+                                    <span id="birthday-field-label">@(hasApproximateAge ? "Estimated age (optional)" : "Birthday (optional)")</span>
+                                    <button type="button"
+                                            id="toggle-age-mode"
+                                            class="text-button"
+                                            style="font-size:10px;">
+                                        @(hasApproximateAge ? "Use exact date" : "Don't know exact date?")
+                                    </button>
+                                </div>
+                                <input type="@(hasApproximateAge ? "text" : "date")"
+                                       id="birthday-or-age-input"
+                                       name="Birthday"
+                                       value="@pet.Birthday"
+                                       placeholder="e.g. 10 months, ~2 years"
+                                       min="@(hasApproximateAge ? null : "1900-01-01")"
+                                       max="@(hasApproximateAge ? null : todayIso)" />
+                            </div>
+                            <div>
+                                <span>Current weight (optional)</span>
+                                <div style="display:flex;gap:6px;align-items:center;">
+                                    <input type="number"
+                                           name="WeightValue"
+                                           value="@weightNumber"
+                                           placeholder="e.g. 9.4"
+                                           step="0.01"
+                                           min="0.01"
+                                           max="1000" />
+                                    <select name="WeightUnit" aria-label="Weight unit" style="width:auto;">
+                                        <option value="kg" selected="@(weightUnit == "kg")">kg</option>
+                                        <option value="lbs" selected="@(weightUnit == "lbs")">lbs</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="allergies">
+                            <span>Allergy watch (comma-separated)</span>
+                            <input name="Allergies" value="@pet.Allergies" placeholder="e.g. Chicken, Dust mites, Pollen (leave blank if none)" />
+                        </div>
+
+                        <div class="important-notes">
+                            <span>Important notes</span>
+                            <textarea name="Notes" placeholder="Medication, care instructions, or anything important...">@pet.Notes</textarea>
+                        </div>
+
+                        <div class="pet-edit-actions">
+                            <button type="submit" class="button edit-button save-pet-button">
+                                @await Html.PartialAsync("_Icon", ("check", 20))
+                                Save Pet Details
+                            </button>
+
+                            <button type="button"
+                                    class="button remove-pet-button"
+                                    disabled="@(Model.Pets.Count <= 1)"
+                                    data-confirm-form="delete-pet-form"
+                                    data-confirm-title="@($"Remove {(string.IsNullOrWhiteSpace(pet.Name) ? "this pet" : pet.Name)}?")"
+                                    data-confirm-message="This pet passport and its health records will be permanently removed from this account."
+                                    data-confirm-ok="Yes, remove pet"
+                                    data-confirm-cancel="Not yet"
+                                    data-confirm-destructive="true">
+                                @await Html.PartialAsync("_Icon", ("close", 20))
+                                Remove this pet
+                            </button>
+                        </div>
+                    </form>
+
+                    @* Separate hidden Delete form triggered by the confirmation modal *@
+                    <form asp-controller="Passport" asp-action="DeletePet" method="post" id="delete-pet-form" class="hidden">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="petId" value="@pet.Id" />
+                        <input type="hidden" name="petIndex" value="@Model.ActivePetIndex" />
+                    </form>
+                }
+                else
+                {
+                    <h2>@petName</h2>
+                    <p class="subtitle">@(string.IsNullOrWhiteSpace(pet.AnimalType) ? "Add your pet’s details" : pet.AnimalType)</p>
+
+                    <div class="detail-grid">
+                        <div>
+                            <span>Animal type</span>
+                            <strong>@(string.IsNullOrWhiteSpace(pet.AnimalType) ? "Not set" : pet.AnimalType)</strong>
+                        </div>
+                        <div>
+                            <span>Breed</span>
+                            <strong>@(string.IsNullOrWhiteSpace(pet.Breed) ? "Not set" : pet.Breed)</strong>
+                        </div>
+                        <div>
+                            <span>@(hasApproximateAge ? "Estimated age" : "Birthday & Age")</span>
+                            <strong style="white-space: pre-line">@Model.BirthdayWithAgeDisplay.Replace(" (", "\n(")</strong>
+                        </div>
+                        <div>
+                            <span>Pet parent</span>
+                            <strong>@(string.IsNullOrWhiteSpace(pet.PetParent) ? "Not set" : pet.PetParent)</strong>
+                        </div>
+                        <div>
+                            <span>Current weight</span>
+                            <strong>@(string.IsNullOrWhiteSpace(pet.CurrentWeight) ? "Not set" : pet.CurrentWeight)</strong>
+                        </div>
+                    </div>
+
+                    <div class="allergies">
+                        <span>Allergy watch</span>
+                        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                            @if (Model.AllergyItems.Count == 0)
+                            {
+                                <em>None</em>
+                            }
+                            else
+                            {
+                                @foreach (var allergy in Model.AllergyItems)
+                                {
+                                    <em>@allergy</em>
+                                }
+                            }
+                        </div>
+                    </div>
+
+                    <div class="important-notes">
+                        <span>Important notes</span>
+                        <p>@(string.IsNullOrWhiteSpace(pet.Notes) ? "No notes yet." : pet.Notes)</p>
+                    </div>
+
+                    <div class="pet-edit-actions">
+                        <a asp-controller="Passport"
+                           asp-action="Index"
+                           asp-route-petIndex="@Model.ActivePetIndex"
+                           asp-route-editPet="true"
+                           class="button edit-button">
+                            @await Html.PartialAsync("_Icon", ("edit", 20))
+                            Edit Pet Details
+                        </a>
+                    </div>
+                }
+            </div>
+        </article>
+        </div>
+        </div>
+    </section>
+
+    @* Right Sidebar: Editable Health Records Card *@
+    <aside class="right-column" id="health-record">
+        @await Html.PartialAsync("_HealthRecordCard", Model.HealthCard)
+    </aside>
+</div>
+
+<style>
+    @@keyframes spin { to { transform: rotate(360deg); } }
+    #photo-upload-spinner:not(.hidden) { display: flex; }
+</style>
+
+<script>
+    // 1. Live photo preview & spinner on save
+    const petPhotoInput = document.getElementById('pet-photo-input');
+    const photoHint = document.getElementById('photo-format-hint');
+
+    petPhotoInput?.addEventListener('change', function () {
+        const file = this.files && this.files[0];
+        if (!file) return;
+
+        const allowed = ['image/jpeg', 'image/png', 'image/webp'];
+        const extAllowed = /\.(jpe?g|png|webp)$/i.test(file.name);
+
+        if (!allowed.includes(file.type) && !extAllowed) {
+            this.value = ''; // Clear invalid file
+            if (photoHint) {
+                photoHint.textContent = 'Unsupported file. Please choose a JPG, PNG, or WebP image.';
+                photoHint.style.color = '#b05a32';
+            }
+            return;
+        }
+
+        if (photoHint) {
+            photoHint.textContent = 'Accepts JPG, PNG, or WebP';
+            photoHint.style.color = '#5a2e2599';
+        }
+
+        const preview = document.getElementById('pet-photo-preview');
+        if (preview) {
+            preview.src = URL.createObjectURL(file);
+        }
+    });
+
+    document.getElementById('pet-edit-form')?.addEventListener('submit', function () {
+        if (petPhotoInput?.files && petPhotoInput.files.length > 0) {
+            document.getElementById('photo-upload-spinner')?.classList.remove('hidden');
+        }
+    });
+
+    // 2. Toggle between exact Birthday (date picker) and Estimated Age (text input)
+    const toggleAgeBtn = document.getElementById('toggle-age-mode');
+    const birthdayInput = document.getElementById('birthday-or-age-input');
+    const birthdayLabel = document.getElementById('birthday-field-label');
+
+    toggleAgeBtn?.addEventListener('click', function () {
+        if (!birthdayInput) return;
+        const switchingToAge = birthdayInput.type === 'date';
+
+        birthdayInput.value = '';
+        if (switchingToAge) {
+            birthdayInput.type = 'text';
+            birthdayInput.removeAttribute('min');
+            birthdayInput.removeAttribute('max');
+            birthdayInput.placeholder = 'e.g. 10 months, ~2 years';
+            if (birthdayLabel) birthdayLabel.textContent = 'Estimated age (optional)';
+            this.textContent = 'Use exact date';
+        } else {
+            birthdayInput.type = 'date';
+            birthdayInput.setAttribute('min', '1900-01-01');
+            birthdayInput.setAttribute('max', '@todayIso');
+            if (birthdayLabel) birthdayLabel.textContent = 'Birthday (optional)';
+            this.textContent = "Don't know exact date?";
+        }
+        birthdayInput.focus();
+    });
+
+</script>

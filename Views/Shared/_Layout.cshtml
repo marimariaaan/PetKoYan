@@ -1,0 +1,25 @@
+@*
+    Base HTML Layout (_Layout.cshtml)
+    Wraps every page in PetKo'Yan! with the shared <head>, CSS stylesheets,
+    Leaflet map library, Toast notifications, and client-side JavaScript.
+*@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@(ViewData["Title"] is string t && !string.IsNullOrWhiteSpace(t) ? $"{t} — PetKo‘Yan!" : "PetKo‘Yan!")</title>
+    <link rel="stylesheet" href="~/app.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/mvc-enhancements.css" asp-append-version="true" />
+    <link rel="icon" type="image/svg+xml" href="~/favicon.svg" />
+    <link rel="alternate icon" type="image/png" href="~/favicon.png" />
+    @await RenderSectionAsync("Head", required: false)
+</head>
+<body>
+    @await Html.PartialAsync("_ToastBanner")
+    @RenderBody()
+
+    <script src="~/js/app.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

@@ -1,0 +1,19 @@
+@*
+    Toast Notification Banner Partial
+    Displays one-time success/error/info messages stored in MVC TempData across redirects
+    (Post-Redirect-Get pattern). Automatically dismisses via wwwroot/js/app.js.
+*@
+@{
+    var toastMessage = TempData["ToastMessage"] as string;
+    var toastType = TempData["ToastType"] as string ?? "info";
+}
+
+@if (!string.IsNullOrWhiteSpace(toastMessage))
+{
+    <div class="mvc-toast mvc-toast-@toastType" role="status" aria-live="polite" data-auto-dismiss="4000">
+        <span>@toastMessage</span>
+        <button type="button" class="mvc-toast-close" aria-label="Dismiss notification" data-dismiss-toast>
+            @await Html.PartialAsync("_Icon", ("close", 14))
+        </button>
+    </div>
+}

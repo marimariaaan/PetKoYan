@@ -1,0 +1,149 @@
+@*
+    Reusable Care Calendar Partial (_CareCalendar.cshtml)
+    Displays a month grid with Previous/Next month navigation, highlights today and
+    upcoming/overdue appointment days, and lists pending health appointments for the active pet.
+*@
+@using System.Globalization
+@model CareCalendarViewModel
+@{
+    var now = DateTime.Now;
+    var firstDay = Model.FirstOfMonth;
+    var firstDayOfWeek = (int)firstDay.DayOfWeek;
+    var daysInMonth = DateTime.DaysInMonth(Model.Year, Model.Month);
+    var monthName = firstDay.ToString("MMMM", CultureInfo.InvariantCulture);
+    var totalSlots = (int)Math.Ceiling((firstDayOfWeek + daysInMonth) / 7.0) * 7;
+    var dayHeaders = new[] { "S", "M", "T", "W", "T", "F", "S" };
+
+    var monthRecords = Model.UpcomingRecords
+        .Where(r => r.AppointmentDate.HasValue &&
+                    r.AppointmentDate.Value.Year == Model.Year &&
+                    r.AppointmentDate.Value.Month == Model.Month)
+        .ToList();
+
+    var appointmentDays = monthRecords
+        .Select(r => r.AppointmentDate!.Value.Day)
+        .ToHashSet();
+
+    var overdueDays = monthRecords
+        .Where(r => r.IsOverdue)
+        .Select(r => r.AppointmentDate!.Value.Day)
+        .ToHashSet();
+
+    var passportHealthUrl = Url.Action("Index", "Passport", new { petIndex = Model.ActivePetIndex }) + "#health-record";
+
+    var overdueCount = Model.OverdueCount;
+    var upcomingCount = Model.PendingUpcomingCount;
+    string calendarSummary;
+    if (overdueCount > 0 && upcomingCount > 0)
+    {
+        calendarSummary = $"{overdueCount} overdue · {upcomingCount} upcoming health appointment{(upcomingCount == 1 ? "" : "s")}";
+    }
+    else if (overdueCount > 0)
+    {
+        calendarSummary = $"{overdueCount} overdue health appointment{(overdueCount == 1 ? "" : "s")}";
+    }
+    else if (upcomingCount > 0)
+    {
+        calendarSummary = $"{upcomingCount} upcoming health appointment{(upcomingCount == 1 ? "" : "s")}";
+    }
+    else
+    {
+        calendarSummary = $"Today is {now.ToString("MMMM", CultureInfo.InvariantCulture)} {now.Day}, {now.Year}";
+    }
+}
+
+<section class="paper-card calendar-card">
+    <div class="calendar-top">
+        <span class="month-tag">@Model.Year</span>
+        <div>
+            <span>@monthName</span>
+            <small>Month</small>
+        </div>
+        <div class="calendar-nav-controls">
+            <a asp-controller="Dashboard"
+               asp-action="Index"
+               asp-route-petIndex="@Model.ActivePetIndex"
+               asp-route-year="@Model.PreviousMonth.Year"
+               asp-route-month="@Model.PreviousMonth.Month"
+               class="calendar-nav-btn"
+               aria-label="Previous month">
+                @await Html.PartialAsync("_Icon", ("left", 14))
+            </a>
+            <a asp-controller="Dashboard"
+               asp-action="Index"
+               asp-route-petIndex="@Model.ActivePetIndex"
+               asp-route-year="@Model.NextMonth.Year"
+               asp-route-month="@Model.NextMonth.Month"
+               class="calendar-nav-btn"
+               aria-label="Next month">
+                @await Html.PartialAsync("_Icon", ("right", 14))
+            </a>
+        </div>
+    </div>
+
+    <div class="calendar-grid">
+        @foreach (var day in dayHeaders)
+        {
+            <b>@day</b>
+        }
+        @for (int i = 0; i < totalSlots; i++)
+        {
+            int date = i - firstDayOfWeek + 1;
+            bool inMonth = date >= 1 && date <= daysInMonth;
+            bool isToday = inMonth && Model.Year == now.Year && Model.Month == now.Month && date == now.Day;
+            bool hasAppt = inMonth && appointmentDays.Contains(date);
+            bool hasOverdue = inMonth && overdueDays.Contains(date);
+
+            var classes = new List<string>();
+            if (isToday) classes.Add("selected-day");
+            if (!inMonth) classes.Add("muted-day");
+            if (hasAppt) classes.Add(hasOverdue ? "appointment-day overdue-day" : "appointment-day");
+
+            if (hasAppt)
+            {
+                <a href="@passportHealthUrl"
+                   class="calendar-day-cell @string.Join(" ", classes)"
+                   aria-label="@($"Open {(hasOverdue ? "overdue" : "upcoming")} health appointments on {monthName} {date}")">
+                    @date
+                </a>
+            }
+            else
+            {
+                <button type="button" class="@string.Join(" ", classes)" disabled>
+                    @(inMonth ? date.ToString() : "")
+                </button>
+            }
+        }
+    </div>
+
+    @if (Model.UpcomingRecords.Count > 0)
+    {
+        <div class="calendar-appointments">
+            @foreach (var appt in Model.UpcomingRecords)
+            {
+                var effectiveStatus = appt.EffectiveStatus;
+                var statusClass = effectiveStatus.ToString().ToLowerInvariant();
+                <div class="calendar-appt-row @(appt.IsOverdue ? "overdue" : "")">
+                    <a href="@passportHealthUrl" class="calendar-appt-link @(appt.IsOverdue ? "overdue" : "")">
+                        <span>@appt.AppointmentDate?.ToString("yyyy-MM-dd")</span>
+                        <strong>@appt.Name</strong>
+                        <span class="status @statusClass calendar-appt-badge">@effectiveStatus</span>
+                    </a>
+                    <a asp-controller="Passport"
+                       asp-action="DownloadCalendarEvent"
+                       asp-route-recordId="@appt.Id"
+                       class="calendar-ics-btn"
+                       title="Add to phone or Google Calendar (.ics)"
+                       aria-label="@($"Add {appt.Name} to calendar")">
+                        @await Html.PartialAsync("_Icon", ("calendar", 14))
+                    </a>
+                </div>
+            }
+        </div>
+    }
+
+    <div class="calendar-note @(overdueCount > 0 ? "has-overdue" : "")">
+        <span></span>
+        @calendarSummary
+    </div>
+</section>
