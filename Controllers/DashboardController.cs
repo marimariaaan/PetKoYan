@@ -71,6 +71,9 @@ public class DashboardController : AppControllerBase
             {
                 PetId = activePet?.Id ?? 0,
                 ActivePetIndex = resolvedIndex,
+                PetName = activePet?.Name ?? string.Empty,
+                PetAnimalType = activePet?.AnimalType ?? string.Empty,
+                PetBirthday = activePet?.Birthday ?? string.Empty,
                 Records = healthRecords,
                 Editable = false,
                 IsEditing = false

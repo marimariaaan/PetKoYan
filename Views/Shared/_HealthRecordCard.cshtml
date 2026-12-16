@@ -4,6 +4,7 @@
     - When Editable == true (Passport): supports toggling inline edit mode, adding records without losing
       unsaved edits, bulk saving changes, and deleting a record with confirmation.
 *@
+@using PetKoYan.Services
 @model HealthRecordCardViewModel
 @{
     var passportHealthUrl = Url.Action("Index", "Passport", new { petIndex = Model.ActivePetIndex }) + "#health-record";
@@ -61,6 +62,35 @@
                                            placeholder="Clinic or veterinarian"
                                            aria-label="Clinic or veterinarian" />
                                 </div>
+                                <div class="sticker-edit-bar">
+                                    @if (!string.IsNullOrWhiteSpace(rec.StickerPhotoUrl))
+                                    {
+                                        <button type="button"
+                                                class="sticker-thumb-btn"
+                                                data-sticker-preview="@rec.StickerPhotoUrl"
+                                                data-sticker-title="@(string.IsNullOrWhiteSpace(displayValue) ? "Vaccine Sticker" : $"{displayValue} — Sticker")">
+                                            <img src="@rec.StickerPhotoUrl" alt="Vaccine sticker thumbnail" />
+                                            <span>View sticker</span>
+                                        </button>
+                                    }
+                                    <label for="@($"sticker-scan-input-{rec.Id}")" class="sticker-action-pill">
+                                        @await Html.PartialAsync("_Icon", ("camera", 14))
+                                        <span>@(string.IsNullOrWhiteSpace(rec.StickerPhotoUrl) ? "Scan sticker" : "Rescan")</span>
+                                    </label>
+                                    <label for="@($"sticker-upload-input-{rec.Id}")" class="sticker-action-pill">
+                                        @await Html.PartialAsync("_Icon", ("upload", 14))
+                                        <span>@(string.IsNullOrWhiteSpace(rec.StickerPhotoUrl) ? "Upload photo" : "Replace")</span>
+                                    </label>
+                                    @if (!string.IsNullOrWhiteSpace(rec.StickerPhotoUrl))
+                                    {
+                                        <button type="submit"
+                                                form="@($"remove-sticker-form-{rec.Id}")"
+                                                class="sticker-remove-link"
+                                                title="Remove sticker photo">
+                                            Remove
+                                        </button>
+                                    }
+                                </div>
                             </div>
                             <div class="vaccine-actions">
                                 <select name="records[@i].Status" aria-label="Health record status">
@@ -103,7 +133,7 @@
             </button>
         </form>
 
-        @* Hidden delete forms (one per record) triggered by the shared confirmation modal *@
+        @* Hidden delete & sticker upload/remove forms (one per record) — kept outside the bulk edit form to avoid nested forms *@
         @foreach (var rec in Model.Records)
         {
             <form asp-controller="Passport" asp-action="DeleteHealthRecord" method="post" id="@($"delete-hr-form-{rec.Id}")" class="hidden">
@@ -111,6 +141,41 @@
                 <input type="hidden" name="recordId" value="@rec.Id" />
                 <input type="hidden" name="petIndex" value="@Model.ActivePetIndex" />
             </form>
+
+            <form asp-controller="Passport" asp-action="UploadSticker" method="post" enctype="multipart/form-data" class="hidden" data-auto-submit-form>
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="recordId" value="@rec.Id" />
+                <input type="hidden" name="petIndex" value="@Model.ActivePetIndex" />
+                <input type="hidden" name="returnToEdit" value="true" />
+                <input type="file"
+                       id="@($"sticker-scan-input-{rec.Id}")"
+                       name="stickerPhoto"
+                       accept="image/*"
+                       capture="environment"
+                       data-auto-submit-input />
+            </form>
+
+            <form asp-controller="Passport" asp-action="UploadSticker" method="post" enctype="multipart/form-data" class="hidden" data-auto-submit-form>
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="recordId" value="@rec.Id" />
+                <input type="hidden" name="petIndex" value="@Model.ActivePetIndex" />
+                <input type="hidden" name="returnToEdit" value="true" />
+                <input type="file"
+                       id="@($"sticker-upload-input-{rec.Id}")"
+                       name="stickerPhoto"
+                       accept="image/*"
+                       data-auto-submit-input />
+            </form>
+
+            @if (!string.IsNullOrWhiteSpace(rec.StickerPhotoUrl))
+            {
+                <form asp-controller="Passport" asp-action="RemoveSticker" method="post" id="@($"remove-sticker-form-{rec.Id}")" class="hidden">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="recordId" value="@rec.Id" />
+                    <input type="hidden" name="petIndex" value="@Model.ActivePetIndex" />
+                    <input type="hidden" name="returnToEdit" value="true" />
+                </form>
+            }
         }
     }
     else
@@ -128,16 +193,126 @@
                     var badgeLetter = !string.IsNullOrWhiteSpace(rec.Name) ? rec.Name[..1].ToUpperInvariant() : "V";
                     var effectiveStatus = rec.EffectiveStatus;
                     var statusClass = effectiveStatus.ToString().ToLowerInvariant();
-                    <div>
+                    var hasSticker = !string.IsNullOrWhiteSpace(rec.StickerPhotoUrl);
+                    var canScheduleBooster = Model.Editable && effectiveStatus == HealthRecordStatus.Completed;
+                    var canExportCalendar = effectiveStatus != HealthRecordStatus.Completed && rec.AppointmentDate.HasValue;
+                    var boosterSuggestion = canScheduleBooster
+                        ? BoosterScheduleHelper.SuggestNextBooster(Model.PetAnimalType, Model.PetBirthday, rec.Name, rec.AppointmentDate)
+                        : null;
+                    var baseDateIso = (rec.AppointmentDate ?? DateOnly.FromDateTime(DateTime.Today)).ToString("yyyy-MM-dd");
+
+                    <div class="vax-record-row">
                         <span class="vax-icon">@badgeLetter</span>
-                        <p>
-                            <strong>@rec.Name</strong>
-                            <small>@(rec.AppointmentDate?.ToString("yyyy-MM-dd") ?? "Date not set")</small>
-                            @if (!string.IsNullOrWhiteSpace(rec.Provider))
+                        <div class="vax-record-body">
+                            <p>
+                                <strong>@rec.Name</strong>
+                                <small>@(rec.AppointmentDate?.ToString("yyyy-MM-dd") ?? "Date not set")</small>
+                                @if (!string.IsNullOrWhiteSpace(rec.Provider))
+                                {
+                                    <small class="vax-provider">@rec.Provider</small>
+                                }
+                            </p>
+
+                            @if (hasSticker || canScheduleBooster || canExportCalendar)
                             {
-                                <small class="vax-provider">@rec.Provider</small>
+                                <div class="vax-record-tools">
+                                    @if (hasSticker)
+                                    {
+                                        <button type="button"
+                                                class="sticker-thumb-btn"
+                                                data-sticker-preview="@rec.StickerPhotoUrl"
+                                                data-sticker-title="@($"{rec.Name} — Sticker")">
+                                            <img src="@rec.StickerPhotoUrl" alt="@($"{rec.Name} vaccine sticker")" />
+                                            <span>Sticker</span>
+                                        </button>
+                                    }
+
+                                    @if (canExportCalendar)
+                                    {
+                                        <a asp-controller="Passport"
+                                           asp-action="DownloadCalendarEvent"
+                                           asp-route-recordId="@rec.Id"
+                                           class="vax-tool-pill"
+                                           title="Download .ics reminder for Google / Apple / Outlook Calendar">
+                                            @await Html.PartialAsync("_Icon", ("calendar", 13))
+                                            <span>Add to calendar</span>
+                                        </a>
+                                    }
+
+                                    @if (canScheduleBooster)
+                                    {
+                                        <button type="button"
+                                                class="vax-tool-pill booster-trigger"
+                                                data-booster-toggle="@($"booster-panel-{rec.Id}")"
+                                                aria-expanded="false">
+                                            @await Html.PartialAsync("_Icon", ("bell", 13))
+                                            <span>Schedule booster</span>
+                                        </button>
+                                    }
+                                </div>
                             }
-                        </p>
+
+                            @if (canScheduleBooster && boosterSuggestion is not null)
+                            {
+                                <form asp-controller="Passport"
+                                      asp-action="ScheduleBooster"
+                                      method="post"
+                                      id="@($"booster-panel-{rec.Id}")"
+                                      class="booster-scheduler-panel hidden"
+                                      data-booster-form
+                                      data-base-date="@baseDateIso">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="petId" value="@Model.PetId" />
+                                    <input type="hidden" name="petIndex" value="@Model.ActivePetIndex" />
+                                    <input type="hidden" name="baseDate" value="@baseDateIso" />
+                                    <input type="hidden" name="provider" value="@rec.Provider" />
+
+                                    <div class="booster-hint">
+                                        <strong>Age-aware suggestion:</strong> @boosterSuggestion.ReasonLabel — adjust anytime to match your vet's card.
+                                    </div>
+
+                                    <div class="booster-fields">
+                                        <input type="text"
+                                               name="boosterName"
+                                               value="@boosterSuggestion.SuggestedBoosterName"
+                                               placeholder="Booster name"
+                                               aria-label="Booster shot name"
+                                               required />
+                                        <select name="intervalCode"
+                                                class="booster-interval-select"
+                                                aria-label="Booster interval"
+                                                data-booster-interval>
+                                            <option value="2w" selected="@(boosterSuggestion.IntervalCode == "2w")">+2 weeks (young puppy/kitten)</option>
+                                            <option value="3w" selected="@(boosterSuggestion.IntervalCode == "3w")">+3 weeks (puppy/kitten series)</option>
+                                            <option value="4w" selected="@(boosterSuggestion.IntervalCode == "4w")">+4 weeks</option>
+                                            <option value="1m" selected="@(boosterSuggestion.IntervalCode == "1m")">+1 month</option>
+                                            <option value="3m" selected="@(boosterSuggestion.IntervalCode == "3m")">+3 months</option>
+                                            <option value="6m" selected="@(boosterSuggestion.IntervalCode == "6m")">+6 months</option>
+                                            <option value="1y" selected="@(boosterSuggestion.IntervalCode == "1y")">+1 year (annual)</option>
+                                            <option value="custom">Custom date</option>
+                                        </select>
+                                        <input type="date"
+                                               name="nextDueDate"
+                                               value="@boosterSuggestion.SuggestedDate.ToString("yyyy-MM-dd")"
+                                               aria-label="Next booster date"
+                                               data-booster-date
+                                               required />
+                                    </div>
+
+                                    <div class="booster-actions">
+                                        <button type="submit" class="button booster-save-btn">
+                                            @await Html.PartialAsync("_Icon", ("calendar", 14))
+                                            <span>Add to Care Calendar</span>
+                                        </button>
+                                        <button type="button"
+                                                class="text-button"
+                                                data-booster-toggle="@($"booster-panel-{rec.Id}")">
+                                            Cancel
+                                        </button>
+                                    </div>
+                                </form>
+                            }
+                        </div>
                         <span class="status @statusClass">
                             @effectiveStatus
                         </span>

@@ -636,3 +636,403 @@ a.button {
     -webkit-appearance: none;
     appearance: none;
 }
+
+/* ==========================================================================
+   Topbar Vaccination Notification Bell & Dropdown
+   ========================================================================== */
+.topbar-right-group {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.notif-bell-wrap {
+    position: relative;
+}
+
+.notif-bell-btn {
+    position: relative;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 2px solid var(--yellow);
+    background: var(--paper);
+    color: var(--dark-chocolate);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    box-shadow: 0 3px 0 var(--dark-chocolate);
+    transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.notif-bell-btn:hover {
+    transform: translateY(-2px);
+    background: #fff9e6;
+}
+
+.notif-bell-btn.has-overdue {
+    border-color: var(--coral);
+    color: var(--coral);
+}
+
+.notif-badge {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--terracotta);
+    color: #fff;
+    font: 800 11px/20px Quicksand, sans-serif;
+    text-align: center;
+    border: 2px solid var(--paper);
+}
+
+.notif-bell-btn.has-overdue .notif-badge {
+    background: var(--coral);
+}
+
+.notif-dropdown {
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    width: min(330px, calc(100vw - 32px));
+    background: var(--paper);
+    border: 3px solid var(--yellow);
+    border-radius: 16px;
+    box-shadow: 7px 8px 0 var(--dark-chocolate);
+    z-index: 160;
+    overflow: hidden;
+}
+
+.notif-dropdown.hidden {
+    display: none;
+}
+
+.notif-dropdown-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    padding: 12px 14px;
+    background: #fff8e4;
+    border-bottom: 2px dashed var(--line);
+}
+
+.notif-dropdown-header strong {
+    font-size: 14px;
+    color: var(--dark-chocolate);
+}
+
+.notif-sub {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--terracotta);
+}
+
+.notif-empty {
+    padding: 18px 14px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--dark-chocolate);
+    opacity: 0.78;
+    text-align: center;
+}
+
+.notif-list {
+    max-height: 280px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+}
+
+.notif-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-bottom: 1px dashed var(--line);
+}
+
+.notif-item:last-child {
+    border-bottom: 0;
+}
+
+.notif-item.overdue {
+    background: #fff2ef;
+}
+
+.notif-item-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    text-decoration: none;
+    color: var(--ink);
+}
+
+.notif-item-main strong {
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.notif-item-main small {
+    font-size: 11px;
+    font-weight: 700;
+    opacity: 0.85;
+}
+
+.notif-pet-tag {
+    display: inline-block;
+    width: fit-content;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: #f4e6c8;
+    color: var(--dark-chocolate);
+    font-size: 10px;
+    font-weight: 800;
+}
+
+.notif-due-text {
+    color: var(--terracotta);
+    font-weight: 800;
+}
+
+.notif-due-text.overdue {
+    color: var(--coral);
+}
+
+.notif-ics-btn,
+.calendar-ics-btn {
+    flex-shrink: 0;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    border: 1.5px solid var(--line);
+    background: #fff;
+    color: var(--dark-chocolate);
+    display: grid;
+    place-items: center;
+    text-decoration: none;
+    transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.notif-ics-btn:hover,
+.calendar-ics-btn:hover {
+    background: #fff4d2;
+    transform: translateY(-1px);
+}
+
+.calendar-appt-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.calendar-appt-row .calendar-appt-link {
+    flex: 1;
+    min-width: 0;
+}
+
+/* ==========================================================================
+   Vaccine Sticker Scan / Upload & Lightbox Preview
+   ========================================================================== */
+.vax-record-row {
+    align-items: flex-start !important;
+}
+
+.vax-record-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.vax-record-tools,
+.sticker-edit-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 7px;
+}
+
+.sticker-action-pill,
+.vax-tool-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1.5px solid var(--line);
+    background: #fff;
+    color: var(--dark-chocolate);
+    font: 800 11px Quicksand, sans-serif;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.sticker-action-pill:hover,
+.vax-tool-pill:hover {
+    background: #fff6dc;
+    transform: translateY(-1px);
+}
+
+.vax-tool-pill.booster-trigger {
+    border-color: var(--sage);
+    color: #2f5b3f;
+    background: #eef7f0;
+}
+
+.vax-tool-pill.booster-trigger:hover {
+    background: #dff0e3;
+}
+
+.sticker-thumb-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px 3px 4px;
+    border-radius: 999px;
+    border: 1.5px solid var(--yellow);
+    background: #fffdf5;
+    color: var(--dark-chocolate);
+    font: 800 11px Quicksand, sans-serif;
+    cursor: pointer;
+}
+
+.sticker-thumb-btn img {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 1px solid var(--line);
+}
+
+.sticker-remove-link {
+    background: transparent;
+    border: 0;
+    color: var(--coral);
+    font: 800 11px Quicksand, sans-serif;
+    cursor: pointer;
+    padding: 2px 6px;
+    text-decoration: underline;
+}
+
+.sticker-lightbox-dialog {
+    background: var(--paper);
+    border: 4px solid var(--yellow);
+    border-radius: 18px;
+    box-shadow: 8px 10px 0 var(--dark-chocolate);
+    max-width: min(560px, calc(100vw - 32px));
+    max-height: calc(100vh - 48px);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.sticker-lightbox-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    color: var(--dark-chocolate);
+}
+
+.sticker-lightbox-close {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 2px solid var(--line);
+    background: #fff;
+    color: var(--dark-chocolate);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+}
+
+.sticker-lightbox-dialog img {
+    max-width: 100%;
+    max-height: 72vh;
+    object-fit: contain;
+    border-radius: 12px;
+    border: 2px solid var(--line);
+    background: #fff;
+}
+
+/* ==========================================================================
+   Age-Aware Booster Scheduler Drawer
+   ========================================================================== */
+.booster-scheduler-panel {
+    margin-top: 10px;
+    padding: 12px;
+    border-radius: 12px;
+    border: 2px dashed var(--sage);
+    background: #f5fbf6;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.booster-scheduler-panel.hidden {
+    display: none;
+}
+
+.booster-hint {
+    font-size: 11px;
+    font-weight: 700;
+    color: #2f5b3f;
+    line-height: 1.4;
+}
+
+.booster-fields {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+}
+
+.booster-fields input,
+.booster-fields select {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 2px solid var(--line);
+    background: #fff;
+    font: 700 12px Quicksand, sans-serif;
+    color: var(--ink);
+}
+
+.booster-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.booster-save-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: 10px;
+    background: var(--sage);
+    color: #fff;
+    font: 800 12px Quicksand, sans-serif;
+    box-shadow: 0 3px 0 var(--dark-chocolate);
+}
+
+@media (max-width: 650px) {
+    .topbar-right-group {
+        gap: 8px;
+    }
+
+    .notif-bell-btn {
+        width: 38px;
+        height: 38px;
+    }
+}

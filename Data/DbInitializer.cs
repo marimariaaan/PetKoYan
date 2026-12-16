@@ -31,6 +31,9 @@ public static class DbInitializer
         // Creates petkoyan.db and all tables defined in PetKoYanDbContext if missing.
         await db.Database.EnsureCreatedAsync();
 
+        // Ensure newer columns exist on already-created SQLite databases (idempotent).
+        await EnsureHealthRecordStickerColumnAsync(db);
+
         // Ensure the single Admin identity always exists in the Users table.
         await EnsureAdminAccountAsync(db, passwordHasher);
 
@@ -52,6 +55,41 @@ public static class DbInitializer
         {
             db.Places.AddRange(CreateDefaultPlaces());
             await db.SaveChangesAsync();
+        }
+    }
+
+    private static async Task EnsureHealthRecordStickerColumnAsync(PetKoYanDbContext db)
+    {
+        var conn = db.Database.GetDbConnection();
+        var shouldClose = conn.State != System.Data.ConnectionState.Open;
+        if (shouldClose) await conn.OpenAsync();
+        try
+        {
+            using var checkCmd = conn.CreateCommand();
+            checkCmd.CommandText = "PRAGMA table_info(HealthRecords);";
+            var hasStickerColumn = false;
+            using (var reader = await checkCmd.ExecuteReaderAsync())
+            {
+                while (await reader.ReadAsync())
+                {
+                    if (string.Equals(reader["name"]?.ToString(), "StickerPhotoUrl", StringComparison.OrdinalIgnoreCase))
+                    {
+                        hasStickerColumn = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!hasStickerColumn)
+            {
+                using var alterCmd = conn.CreateCommand();
+                alterCmd.CommandText = "ALTER TABLE HealthRecords ADD COLUMN StickerPhotoUrl TEXT NOT NULL DEFAULT '';";
+                await alterCmd.ExecuteNonQueryAsync();
+            }
+        }
+        finally
+        {
+            if (shouldClose) await conn.CloseAsync();
         }
     }
 

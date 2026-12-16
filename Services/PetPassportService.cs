@@ -91,7 +91,10 @@ public class PetPassportService : IPetPassportService
 
     public async Task<ServiceResult> DeletePetAsync(string userId, long petId)
     {
-        var userPets = await _db.Pets.Where(p => p.UserId == userId).ToListAsync();
+        var userPets = await _db.Pets
+            .Include(p => p.HealthRecords)
+            .Where(p => p.UserId == userId)
+            .ToListAsync();
         if (userPets.Count <= 1)
         {
             return ServiceResult.Fail("You must keep at least one pet passport.");
@@ -104,10 +107,19 @@ public class PetPassportService : IPetPassportService
         }
 
         var oldPhoto = target.PhotoUrl;
+        var stickerPhotos = target.HealthRecords
+            .Select(r => r.StickerPhotoUrl)
+            .Where(u => !string.IsNullOrWhiteSpace(u))
+            .ToList();
+
         _db.Pets.Remove(target); // EF Core cascade-deletes this pet's HealthRecords
         await _db.SaveChangesAsync();
 
         await _mediaUpload.DeleteImageIfLocalAsync(oldPhoto);
+        foreach (var stickerUrl in stickerPhotos)
+        {
+            await _mediaUpload.DeleteImageIfLocalAsync(stickerUrl);
+        }
         return ServiceResult.Ok();
     }
 
@@ -126,7 +138,8 @@ public class PetPassportService : IPetPassportService
             AppointmentDate = record.AppointmentDate,
             Provider = record.Provider?.Trim() ?? string.Empty,
             Status = record.Status,
-            Notes = record.Notes?.Trim() ?? string.Empty
+            Notes = record.Notes?.Trim() ?? string.Empty,
+            StickerPhotoUrl = record.StickerPhotoUrl?.Trim() ?? string.Empty
         };
 
         _db.HealthRecords.Add(entry);
@@ -155,6 +168,30 @@ public class PetPassportService : IPetPassportService
         return ServiceResult<HealthRecord>.Ok(existing);
     }
 
+    public async Task<ServiceResult<string>> UpdateHealthRecordStickerAsync(string userId, long recordId, string stickerPhotoUrl)
+    {
+        var existing = await _db.HealthRecords
+            .Include(r => r.Pet)
+            .FirstOrDefaultAsync(r => r.Id == recordId && r.Pet != null && r.Pet.UserId == userId);
+
+        if (existing is null)
+        {
+            return ServiceResult<string>.Fail("Health record not found.");
+        }
+
+        var previousUrl = existing.StickerPhotoUrl;
+        existing.StickerPhotoUrl = stickerPhotoUrl?.Trim() ?? string.Empty;
+        await _db.SaveChangesAsync();
+        return ServiceResult<string>.Ok(previousUrl);
+    }
+
+    public async Task<HealthRecord?> GetHealthRecordForUserAsync(string userId, long recordId)
+    {
+        return await _db.HealthRecords
+            .Include(r => r.Pet)
+            .FirstOrDefaultAsync(r => r.Id == recordId && r.Pet != null && r.Pet.UserId == userId);
+    }
+
     public async Task<ServiceResult> DeleteHealthRecordAsync(string userId, long recordId)
     {
         var existing = await _db.HealthRecords
@@ -166,8 +203,15 @@ public class PetPassportService : IPetPassportService
             return ServiceResult.Fail("Health record not found.");
         }
 
+        var oldSticker = existing.StickerPhotoUrl;
         _db.HealthRecords.Remove(existing);
         await _db.SaveChangesAsync();
+
+        if (!string.IsNullOrWhiteSpace(oldSticker))
+        {
+            await _mediaUpload.DeleteImageIfLocalAsync(oldSticker);
+        }
+
         return ServiceResult.Ok();
     }
 

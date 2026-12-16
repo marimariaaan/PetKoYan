@@ -123,11 +123,21 @@
             {
                 var effectiveStatus = appt.EffectiveStatus;
                 var statusClass = effectiveStatus.ToString().ToLowerInvariant();
-                <a href="@passportHealthUrl" class="calendar-appt-link @(appt.IsOverdue ? "overdue" : "")">
-                    <span>@appt.AppointmentDate?.ToString("yyyy-MM-dd")</span>
-                    <strong>@appt.Name</strong>
-                    <span class="status @statusClass calendar-appt-badge">@effectiveStatus</span>
-                </a>
+                <div class="calendar-appt-row @(appt.IsOverdue ? "overdue" : "")">
+                    <a href="@passportHealthUrl" class="calendar-appt-link @(appt.IsOverdue ? "overdue" : "")">
+                        <span>@appt.AppointmentDate?.ToString("yyyy-MM-dd")</span>
+                        <strong>@appt.Name</strong>
+                        <span class="status @statusClass calendar-appt-badge">@effectiveStatus</span>
+                    </a>
+                    <a asp-controller="Passport"
+                       asp-action="DownloadCalendarEvent"
+                       asp-route-recordId="@appt.Id"
+                       class="calendar-ics-btn"
+                       title="Add to phone or Google Calendar (.ics)"
+                       aria-label="@($"Add {appt.Name} to calendar")">
+                        @await Html.PartialAsync("_Icon", ("calendar", 14))
+                    </a>
+                </div>
             }
         </div>
     }

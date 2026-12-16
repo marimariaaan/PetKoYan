@@ -587,4 +587,134 @@
         syncSelectors: [".pet-pager", "#health-record"],
         phaseDurationMs: 200
     });
+
+    // ------------------------------------------------------------------------
+    // 8. Topbar Vaccination Notification Bell Dropdown
+    // ------------------------------------------------------------------------
+    const bellWrap = document.getElementById("notif-bell-wrap");
+    const bellBtn = document.getElementById("notif-bell-btn");
+    const bellPanel = document.getElementById("notif-bell-panel");
+
+    function closeBellPanel() {
+        if (!bellPanel || !bellBtn) return;
+        bellPanel.classList.add("hidden");
+        bellBtn.setAttribute("aria-expanded", "false");
+    }
+
+    if (bellBtn && bellPanel) {
+        bellBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const willOpen = bellPanel.classList.contains("hidden");
+            bellPanel.classList.toggle("hidden", !willOpen);
+            bellBtn.setAttribute("aria-expanded", willOpen ? "true" : "false");
+        });
+
+        document.addEventListener("click", (e) => {
+            if (bellWrap && !bellWrap.contains(e.target)) {
+                closeBellPanel();
+            }
+        });
+    }
+
+    // ------------------------------------------------------------------------
+    // 9. Vaccine Sticker Lightbox Modal + Auto-Submit Scan/Upload Inputs
+    // ------------------------------------------------------------------------
+    const stickerModal = document.getElementById("sticker-lightbox-modal");
+    const stickerImg = document.getElementById("sticker-lightbox-img");
+    const stickerTitle = document.getElementById("sticker-lightbox-title");
+    const stickerClose = document.getElementById("sticker-lightbox-close");
+
+    function closeStickerModal() {
+        if (!stickerModal) return;
+        stickerModal.classList.add("hidden");
+        if (stickerImg) stickerImg.removeAttribute("src");
+    }
+
+    if (stickerClose && stickerModal) {
+        stickerClose.addEventListener("click", closeStickerModal);
+        stickerModal.addEventListener("click", (e) => {
+            if (e.target === stickerModal) closeStickerModal();
+        });
+    }
+
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+            closeBellPanel();
+            closeStickerModal();
+        }
+    });
+
+    // Event delegation so handlers keep working after 3D Pet Passport card flips
+    document.addEventListener("click", (e) => {
+        const previewBtn = e.target.closest("[data-sticker-preview]");
+        if (previewBtn && stickerModal && stickerImg) {
+            e.preventDefault();
+            stickerImg.src = previewBtn.getAttribute("data-sticker-preview") || "";
+            if (stickerTitle) {
+                stickerTitle.textContent = previewBtn.getAttribute("data-sticker-title") || "Vaccine Sticker";
+            }
+            stickerModal.classList.remove("hidden");
+            return;
+        }
+
+        const boosterToggle = e.target.closest("[data-booster-toggle]");
+        if (boosterToggle) {
+            e.preventDefault();
+            const targetId = boosterToggle.getAttribute("data-booster-toggle");
+            const panel = targetId ? document.getElementById(targetId) : null;
+            if (!panel) return;
+            const willShow = panel.classList.contains("hidden");
+            panel.classList.toggle("hidden", !willShow);
+            document
+                .querySelectorAll(`[data-booster-toggle="${targetId}"]`)
+                .forEach((btn) => btn.setAttribute("aria-expanded", willShow ? "true" : "false"));
+        }
+    });
+
+    document.addEventListener("change", (e) => {
+        const fileInput = e.target.closest("[data-auto-submit-input]");
+        if (fileInput && fileInput.files && fileInput.files.length > 0) {
+            const form = fileInput.closest("form");
+            if (form) form.submit();
+            return;
+        }
+
+        const intervalSelect = e.target.closest("[data-booster-interval]");
+        if (intervalSelect) {
+            const form = intervalSelect.closest("[data-booster-form]");
+            const dateInput = form ? form.querySelector("[data-booster-date]") : null;
+            const baseIso = form ? form.getAttribute("data-base-date") : null;
+            const code = intervalSelect.value;
+            if (!dateInput || !baseIso || code === "custom") return;
+
+            const parts = baseIso.split("-").map(Number);
+            if (parts.length !== 3) return;
+            const d = new Date(parts[0], parts[1] - 1, parts[2]);
+
+            switch (code) {
+                case "2w": d.setDate(d.getDate() + 14); break;
+                case "3w": d.setDate(d.getDate() + 21); break;
+                case "4w": d.setDate(d.getDate() + 28); break;
+                case "1m": d.setMonth(d.getMonth() + 1); break;
+                case "3m": d.setMonth(d.getMonth() + 3); break;
+                case "6m": d.setMonth(d.getMonth() + 6); break;
+                case "1y": d.setFullYear(d.getFullYear() + 1); break;
+                default: return;
+            }
+
+            const yyyy = d.getFullYear();
+            const mm = String(d.getMonth() + 1).padStart(2, "0");
+            const dd = String(d.getDate()).padStart(2, "0");
+            dateInput.value = `${yyyy}-${mm}-${dd}`;
+        }
+    });
+
+    document.addEventListener("input", (e) => {
+        const dateInput = e.target.closest("[data-booster-date]");
+        if (dateInput) {
+            const form = dateInput.closest("[data-booster-form]");
+            const intervalSelect = form ? form.querySelector("[data-booster-interval]") : null;
+            if (intervalSelect) intervalSelect.value = "custom";
+        }
+    });
 })();

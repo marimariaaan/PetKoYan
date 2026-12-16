@@ -2,7 +2,9 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
 using PetKoYan.Models;
+using PetKoYan.Models.ViewModels;
 using PetKoYan.Services.Contracts;
 
 namespace PetKoYan.Controllers;
@@ -57,6 +59,51 @@ public abstract class AppControllerBase : Controller
 
         var account = await authService.GetByIdAsync(CurrentUserId);
         ViewBag.ShellUser = account;
+
+        if (!IsAdmin && account is not null)
+        {
+            var petService = HttpContext.RequestServices.GetService<IPetPassportService>();
+            if (petService is not null)
+            {
+                var pets = await petService.GetPetsForUserAsync(CurrentUserId);
+                var today = DateOnly.FromDateTime(DateTime.Today);
+                var cutoff = today.AddDays(7);
+                var alerts = new List<VaccinationNotificationViewModel>();
+
+                for (var idx = 0; idx < pets.Count; idx++)
+                {
+                    var pet = pets[idx];
+                    var petName = string.IsNullOrWhiteSpace(pet.Name) ? $"Pet #{idx + 1}" : pet.Name;
+                    foreach (var rec in pet.HealthRecords)
+                    {
+                        if (rec.Status == HealthRecordStatus.Completed || !rec.AppointmentDate.HasValue)
+                            continue;
+
+                        var apptDate = rec.AppointmentDate.Value;
+                        if (apptDate > cutoff)
+                            continue;
+
+                        var daysUntil = apptDate.DayNumber - today.DayNumber;
+                        alerts.Add(new VaccinationNotificationViewModel
+                        {
+                            RecordId = rec.Id,
+                            PetIndex = idx,
+                            PetName = petName,
+                            RecordName = rec.Name,
+                            AppointmentDate = apptDate,
+                            Provider = rec.Provider,
+                            IsOverdue = daysUntil < 0,
+                            DaysUntilDue = daysUntil
+                        });
+                    }
+                }
+
+                ViewBag.VaccinationAlerts = alerts
+                    .OrderBy(a => a.AppointmentDate)
+                    .ToList();
+            }
+        }
+
         return account;
     }
 

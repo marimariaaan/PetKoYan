@@ -100,16 +100,78 @@
             }
             else
             {
-                <a asp-controller="Account" asp-action="Index"
-                   class="profile-badge"
-                   aria-label="Open account">
-                    <img src="@ownerPhoto" alt="@($"{ownerName}'s profile")" />
-                    <div>
-                        <span>Pet parent</span>
-                        <strong>@($"@{username}")</strong>
+                var vaccinationAlerts = ViewBag.VaccinationAlerts as List<VaccinationNotificationViewModel>
+                                        ?? new List<VaccinationNotificationViewModel>();
+                var alertCount = vaccinationAlerts.Count;
+                var hasOverdueAlert = vaccinationAlerts.Any(a => a.IsOverdue);
+
+                <div class="topbar-right-group">
+                    <div class="notif-bell-wrap" id="notif-bell-wrap">
+                        <button type="button"
+                                class="notif-bell-btn @(alertCount > 0 ? "has-alerts" : "") @(hasOverdueAlert ? "has-overdue" : "")"
+                                id="notif-bell-btn"
+                                aria-expanded="false"
+                                aria-controls="notif-bell-panel"
+                                aria-label="@(alertCount > 0 ? $"{alertCount} vaccination reminders" : "Vaccination reminders")">
+                            @await Html.PartialAsync("_Icon", ("bell", 20))
+                            @if (alertCount > 0)
+                            {
+                                <span class="notif-badge">@(alertCount > 9 ? "9+" : alertCount.ToString())</span>
+                            }
+                        </button>
+
+                        <div class="notif-dropdown hidden" id="notif-bell-panel" role="region" aria-label="Upcoming vaccination reminders">
+                            <div class="notif-dropdown-header">
+                                <strong>Vaccination Reminders</strong>
+                                <span class="notif-sub">Next 7 days &amp; overdue</span>
+                            </div>
+
+                            @if (alertCount == 0)
+                            {
+                                <div class="notif-empty">
+                                    All caught up! No vaccinations due in the next 7 days.
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="notif-list">
+                                    @foreach (var alert in vaccinationAlerts)
+                                    {
+                                        var targetUrl = Url.Action("Index", "Passport", new { petIndex = alert.PetIndex }) + "#health-record";
+                                        var icsUrl = Url.Action("DownloadCalendarEvent", "Passport", new { recordId = alert.RecordId });
+                                        <div class="notif-item @(alert.IsOverdue ? "overdue" : "")">
+                                            <a href="@targetUrl" class="notif-item-main">
+                                                <span class="notif-pet-tag">@alert.PetName</span>
+                                                <strong>@alert.RecordName</strong>
+                                                <small>
+                                                    @alert.AppointmentDate.ToString("MMM dd, yyyy") ·
+                                                    <span class="notif-due-text @(alert.IsOverdue ? "overdue" : "")">@alert.DueLabel</span>
+                                                </small>
+                                            </a>
+                                            <a href="@icsUrl"
+                                               class="notif-ics-btn"
+                                               title="Add to phone or Google Calendar (.ics)"
+                                               aria-label="@($"Add {alert.RecordName} to calendar")">
+                                                @await Html.PartialAsync("_Icon", ("calendar", 15))
+                                            </a>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                        </div>
                     </div>
-                    <span class="online-dot"></span>
-                </a>
+
+                    <a asp-controller="Account" asp-action="Index"
+                       class="profile-badge"
+                       aria-label="Open account">
+                        <img src="@ownerPhoto" alt="@($"{ownerName}'s profile")" />
+                        <div>
+                            <span>Pet parent</span>
+                            <strong>@($"@{username}")</strong>
+                        </div>
+                        <span class="online-dot"></span>
+                    </a>
+                </div>
             }
         </header>
 
@@ -132,6 +194,19 @@
             <button type="button" class="button cancel-confirmation" id="mvc-confirm-cancel">Not yet</button>
             <button type="button" class="button delete-confirmation" id="mvc-confirm-ok">Confirm</button>
         </div>
+    </div>
+</div>
+
+@* Shared Sticker Photo Lightbox Modal (controlled by wwwroot/js/app.js) *@
+<div class="confirmation-overlay hidden" id="sticker-lightbox-modal" role="presentation">
+    <div class="sticker-lightbox-dialog" role="dialog" aria-modal="true" aria-labelledby="sticker-lightbox-title">
+        <div class="sticker-lightbox-header">
+            <strong id="sticker-lightbox-title">Vaccine Sticker</strong>
+            <button type="button" class="sticker-lightbox-close" id="sticker-lightbox-close" aria-label="Close sticker preview">
+                @await Html.PartialAsync("_Icon", ("close", 18))
+            </button>
+        </div>
+        <img id="sticker-lightbox-img" src="" alt="Vaccine sticker photo" />
     </div>
 </div>
 

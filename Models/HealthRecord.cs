@@ -24,6 +24,9 @@ public class HealthRecord
     [MaxLength(1000)]
     public string Notes { get; set; } = string.Empty;
 
+    [MaxLength(500)]
+    public string StickerPhotoUrl { get; set; } = string.Empty;
+
     public PetPassport? Pet { get; set; }
 
     /// <summary>

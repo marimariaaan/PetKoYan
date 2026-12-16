@@ -27,7 +27,34 @@ public class HealthRecordCardViewModel
 {
     public long PetId { get; set; }
     public int ActivePetIndex { get; set; }
+    public string PetName { get; set; } = string.Empty;
+    public string PetAnimalType { get; set; } = string.Empty;
+    public string PetBirthday { get; set; } = string.Empty;
     public List<HealthRecord> Records { get; set; } = new();
     public bool Editable { get; set; }
     public bool IsEditing { get; set; }
+}
+
+/// <summary>
+/// Represents a single upcoming or overdue vaccination/appointment reminder shown in the topbar notification bell.
+/// </summary>
+public class VaccinationNotificationViewModel
+{
+    public long RecordId { get; set; }
+    public int PetIndex { get; set; }
+    public string PetName { get; set; } = string.Empty;
+    public string RecordName { get; set; } = string.Empty;
+    public DateOnly AppointmentDate { get; set; }
+    public string Provider { get; set; } = string.Empty;
+    public bool IsOverdue { get; set; }
+    public int DaysUntilDue { get; set; }
+
+    public string DueLabel => DaysUntilDue switch
+    {
+        < -1 => $"Overdue by {Math.Abs(DaysUntilDue)} days",
+        -1 => "Overdue by 1 day",
+        0 => "Due today",
+        1 => "Due tomorrow",
+        _ => $"Due in {DaysUntilDue} days"
+    };
 }

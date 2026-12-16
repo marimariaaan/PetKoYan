@@ -1,9 +1,11 @@
 using System.Globalization;
+using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using PetKoYan.Models;
 using PetKoYan.Models.ViewModels;
+using PetKoYan.Services;
 using PetKoYan.Services.Contracts;
 
 namespace PetKoYan.Controllers;
@@ -51,6 +53,9 @@ public class PassportController : AppControllerBase
             {
                 PetId = activePet.Id,
                 ActivePetIndex = safeIndex,
+                PetName = activePet.Name,
+                PetAnimalType = activePet.AnimalType,
+                PetBirthday = activePet.Birthday,
                 Records = activePet.HealthRecords,
                 Editable = true,
                 IsEditing = editHealth
@@ -325,5 +330,198 @@ public class PassportController : AppControllerBase
         }
 
         return RedirectToAction(nameof(Index), new { petIndex, editHealth = true });
+    }
+
+    /// <summary>
+    /// POST /Passport/UploadSticker — Uploads a scanned or existing vaccine sticker photo for a health record.
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UploadSticker(
+        long recordId,
+        int petIndex,
+        IFormFile? stickerPhoto,
+        bool returnToEdit = true)
+    {
+        if (stickerPhoto is null || stickerPhoto.Length == 0)
+        {
+            SetToast("error", "Please scan or pick a vaccine sticker image.");
+            return RedirectToAction(nameof(Index), new { petIndex, editHealth = returnToEdit });
+        }
+
+        var upload = await _mediaUpload.SaveImageAsync(stickerPhoto);
+        if (!upload.Succeeded || string.IsNullOrWhiteSpace(upload.Data))
+        {
+            SetToast("error", upload.ErrorMessage ?? "Sticker photo upload failed.");
+            return RedirectToAction(nameof(Index), new { petIndex, editHealth = returnToEdit });
+        }
+
+        var updated = await _petService.UpdateHealthRecordStickerAsync(CurrentUserId, recordId, upload.Data);
+        if (!updated.Succeeded)
+        {
+            await _mediaUpload.DeleteImageIfLocalAsync(upload.Data);
+            SetToast("error", updated.ErrorMessage ?? "Could not attach sticker photo.");
+            return RedirectToAction(nameof(Index), new { petIndex, editHealth = returnToEdit });
+        }
+
+        if (!string.IsNullOrWhiteSpace(updated.Data))
+        {
+            await _mediaUpload.DeleteImageIfLocalAsync(updated.Data);
+        }
+
+        SetToast("success", "Vaccine sticker photo saved!");
+        return RedirectToAction(nameof(Index), new { petIndex, editHealth = returnToEdit });
+    }
+
+    /// <summary>
+    /// POST /Passport/RemoveSticker — Detaches and deletes the local vaccine sticker photo from a health record.
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RemoveSticker(long recordId, int petIndex = 0, bool returnToEdit = true)
+    {
+        var updated = await _petService.UpdateHealthRecordStickerAsync(CurrentUserId, recordId, string.Empty);
+        if (!updated.Succeeded)
+        {
+            SetToast("error", updated.ErrorMessage ?? "Could not remove sticker photo.");
+            return RedirectToAction(nameof(Index), new { petIndex, editHealth = returnToEdit });
+        }
+
+        if (!string.IsNullOrWhiteSpace(updated.Data))
+        {
+            await _mediaUpload.DeleteImageIfLocalAsync(updated.Data);
+        }
+
+        SetToast("info", "Sticker photo removed.");
+        return RedirectToAction(nameof(Index), new { petIndex, editHealth = returnToEdit });
+    }
+
+    /// <summary>
+    /// POST /Passport/ScheduleBooster — Creates an Upcoming booster health record based on a previous shot's
+    /// date and age-aware interval (or user-adjusted date) so it appears on the Care Calendar and triggers alerts.
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ScheduleBooster(
+        long petId,
+        int petIndex,
+        string? boosterName,
+        string? nextDueDate,
+        string? intervalCode,
+        string? baseDate,
+        string? provider)
+    {
+        var pets = await _petService.GetPetsForUserAsync(CurrentUserId);
+        var pet = pets.FirstOrDefault(p => p.Id == petId);
+        if (pet is null)
+        {
+            SetToast("error", "Pet passport not found.");
+            return RedirectToAction(nameof(Index), new { petIndex });
+        }
+
+        DateOnly resolvedDate;
+        if (!string.IsNullOrWhiteSpace(nextDueDate) &&
+            DateOnly.TryParseExact(nextDueDate.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedNext))
+        {
+            resolvedDate = parsedNext;
+        }
+        else
+        {
+            var parsedBase = !string.IsNullOrWhiteSpace(baseDate) &&
+                             DateOnly.TryParseExact(baseDate.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
+                ? d
+                : DateOnly.FromDateTime(DateTime.Today);
+
+            resolvedDate = string.IsNullOrWhiteSpace(intervalCode) || intervalCode == "auto"
+                ? BoosterScheduleHelper.SuggestNextBooster(pet.AnimalType, pet.Birthday, boosterName, parsedBase).SuggestedDate
+                : BoosterScheduleHelper.ApplyInterval(parsedBase, intervalCode);
+        }
+
+        var cleanName = string.IsNullOrWhiteSpace(boosterName) ? "Vaccine Booster" : boosterName.Trim();
+        var result = await _petService.AddHealthRecordAsync(CurrentUserId, petId, new HealthRecord
+        {
+            Name = cleanName,
+            AppointmentDate = resolvedDate,
+            Provider = provider?.Trim() ?? string.Empty,
+            Status = HealthRecordStatus.Upcoming
+        });
+
+        if (!result.Succeeded)
+        {
+            SetToast("error", result.ErrorMessage ?? "Could not schedule booster shot.");
+            return RedirectToAction(nameof(Index), new { petIndex });
+        }
+
+        SetToast("success", $"Scheduled \"{cleanName}\" for {resolvedDate:MMM dd, yyyy} and added it to your Care Calendar!");
+        return RedirectToAction(nameof(Index), new { petIndex });
+    }
+
+    /// <summary>
+    /// GET /Passport/DownloadCalendarEvent?recordId=123 — Exports an upcoming vaccination/appointment as an
+    /// .ics calendar file with 1-day-before and morning-of reminders for Google/Apple/Outlook Calendar.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> DownloadCalendarEvent(long recordId)
+    {
+        var record = await _petService.GetHealthRecordForUserAsync(CurrentUserId, recordId);
+        if (record is null || !record.AppointmentDate.HasValue)
+        {
+            SetToast("error", "Appointment date not found for calendar export.");
+            return RedirectToAction(nameof(Index));
+        }
+
+        var petName = string.IsNullOrWhiteSpace(record.Pet?.Name) ? "My Pet" : record.Pet.Name.Trim();
+        var date = record.AppointmentDate.Value;
+        var nextDay = date.AddDays(1);
+        var uid = $"petkoyan-hr-{record.Id}@petkoyan.local";
+        var dtStamp = DateTime.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture);
+
+        static string EscapeIcs(string value) =>
+            (value ?? string.Empty)
+                .Replace("\\", "\\\\")
+                .Replace(";", "\\;")
+                .Replace(",", "\\,")
+                .Replace("\r\n", "\\n")
+                .Replace("\n", "\\n");
+
+        var summary = EscapeIcs($"{petName} — {record.Name}");
+        var location = EscapeIcs(record.Provider);
+        var description = EscapeIcs(
+            string.IsNullOrWhiteSpace(record.Provider)
+                ? $"PetKo'Yan! vaccination/health reminder for {petName}."
+                : $"PetKo'Yan! vaccination/health reminder for {petName} at {record.Provider}.");
+
+        var sb = new StringBuilder();
+        sb.AppendLine("BEGIN:VCALENDAR");
+        sb.AppendLine("VERSION:2.0");
+        sb.AppendLine("PRODID:-//PetKoYan//Pet Health Calendar//EN");
+        sb.AppendLine("CALSCALE:GREGORIAN");
+        sb.AppendLine("METHOD:PUBLISH");
+        sb.AppendLine("BEGIN:VEVENT");
+        sb.AppendLine($"UID:{uid}");
+        sb.AppendLine($"DTSTAMP:{dtStamp}");
+        sb.AppendLine($"DTSTART;VALUE=DATE:{date:yyyyMMdd}");
+        sb.AppendLine($"DTEND;VALUE=DATE:{nextDay:yyyyMMdd}");
+        sb.AppendLine($"SUMMARY:{summary}");
+        if (!string.IsNullOrWhiteSpace(location))
+        {
+            sb.AppendLine($"LOCATION:{location}");
+        }
+        sb.AppendLine($"DESCRIPTION:{description}");
+        sb.AppendLine("BEGIN:VALARM");
+        sb.AppendLine("TRIGGER:-P1D");
+        sb.AppendLine("ACTION:DISPLAY");
+        sb.AppendLine($"DESCRIPTION:Tomorrow: {summary}");
+        sb.AppendLine("END:VALARM");
+        sb.AppendLine("BEGIN:VALARM");
+        sb.AppendLine("TRIGGER:PT9H");
+        sb.AppendLine("ACTION:DISPLAY");
+        sb.AppendLine($"DESCRIPTION:Today: {summary}");
+        sb.AppendLine("END:VALARM");
+        sb.AppendLine("END:VEVENT");
+        sb.AppendLine("END:VCALENDAR");
+
+        var safeFileName = $"petkoyan-{record.Id}-{date:yyyyMMdd}.ics";
+        return File(Encoding.UTF8.GetBytes(sb.ToString()), "text/calendar; charset=utf-8", safeFileName);
     }
 }
