@@ -1576,3 +1576,207 @@ body {
         width: 100%;
     }
 }
+
+/* ==========================================================================
+   Health Record Header Actions, Category/Status Filters & Single-Record Edit
+   ========================================================================== */
+.health-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.health-header-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.health-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.health-header-actions .inline-form {
+    margin: 0;
+}
+
+.health-pdf-btn,
+.health-add-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    border-radius: 10px;
+    font: 800 12px Quicksand, sans-serif;
+    cursor: pointer;
+}
+
+.health-pdf-btn {
+    background: #fff;
+    color: var(--dark-chocolate);
+    border: 2px solid var(--line);
+}
+
+.health-pdf-btn:hover {
+    background: #fff6dc;
+}
+
+.health-add-btn {
+    background: var(--terracotta);
+    color: #fff;
+    border: 2px solid var(--dark-chocolate);
+    box-shadow: 0 3px 0 var(--dark-chocolate);
+}
+
+.health-filter-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 12px 0 14px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: #fff9ea;
+    border: 1.5px dashed var(--line);
+}
+
+.health-filter-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.health-filter-label {
+    font: 800 11px Quicksand, sans-serif;
+    color: var(--terracotta);
+    min-width: 44px;
+}
+
+.health-filter-pill {
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1.5px solid var(--line);
+    background: #fff;
+    color: var(--dark-chocolate);
+    font: 800 11px Quicksand, sans-serif;
+    cursor: pointer;
+    transition: background 0.14s ease, color 0.14s ease;
+}
+
+.health-filter-pill:hover {
+    background: #fff2cc;
+}
+
+.health-filter-pill.active {
+    background: var(--dark-chocolate);
+    border-color: var(--dark-chocolate);
+    color: #fff;
+}
+
+.vax-record-row.hidden,
+.mvc-empty-note.hidden {
+    display: none !important;
+}
+
+.vax-vet {
+    display: block;
+    color: #2f5b3f;
+    font-weight: 800;
+}
+
+.vax-notes {
+    display: block;
+    opacity: 0.78;
+    font-style: italic;
+}
+
+.vax-record-editing {
+    background: #fffdf5 !important;
+    border: 2px solid var(--yellow) !important;
+    border-radius: 14px;
+    padding: 14px !important;
+}
+
+.single-record-edit-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.single-edit-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 10px;
+}
+
+.single-edit-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.single-edit-field.single-edit-full {
+    grid-column: 1 / -1;
+}
+
+.single-edit-field span {
+    font: 800 11px Quicksand, sans-serif;
+    color: var(--terracotta);
+}
+
+.single-edit-field input,
+.single-edit-field select {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 2px solid var(--line);
+    background: #fff;
+    font: 700 12.5px Quicksand, sans-serif;
+    color: var(--ink);
+}
+
+.single-edit-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 4px;
+}
+
+.single-save-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: 10px;
+    background: var(--terracotta);
+    color: #fff;
+    font: 800 12px Quicksand, sans-serif;
+    box-shadow: 0 3px 0 var(--dark-chocolate);
+}
+
+.single-delete-link {
+    margin-left: auto;
+}
+
+@media (max-width: 600px) {
+    .single-edit-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .health-header-actions {
+        width: 100%;
+    }
+
+    .health-pdf-btn,
+    .health-add-btn {
+        flex: 1;
+        justify-content: center;
+    }
+}

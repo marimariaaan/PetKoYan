@@ -32,7 +32,7 @@ public static class DbInitializer
         await db.Database.EnsureCreatedAsync();
 
         // Ensure newer columns exist on already-created SQLite databases (idempotent).
-        await EnsureHealthRecordStickerColumnAsync(db);
+        await EnsureHealthRecordColumnsAsync(db);
 
         // Ensure the single Admin identity always exists in the Users table.
         await EnsureAdminAccountAsync(db, passwordHasher);
@@ -58,32 +58,39 @@ public static class DbInitializer
         }
     }
 
-    private static async Task EnsureHealthRecordStickerColumnAsync(PetKoYanDbContext db)
+    private static async Task EnsureHealthRecordColumnsAsync(PetKoYanDbContext db)
     {
         var conn = db.Database.GetDbConnection();
         var shouldClose = conn.State != System.Data.ConnectionState.Open;
         if (shouldClose) await conn.OpenAsync();
         try
         {
-            using var checkCmd = conn.CreateCommand();
-            checkCmd.CommandText = "PRAGMA table_info(HealthRecords);";
-            var hasStickerColumn = false;
-            using (var reader = await checkCmd.ExecuteReaderAsync())
+            var existingColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            using (var checkCmd = conn.CreateCommand())
             {
+                checkCmd.CommandText = "PRAGMA table_info(HealthRecords);";
+                using var reader = await checkCmd.ExecuteReaderAsync();
                 while (await reader.ReadAsync())
                 {
-                    if (string.Equals(reader["name"]?.ToString(), "StickerPhotoUrl", StringComparison.OrdinalIgnoreCase))
+                    var colName = reader["name"]?.ToString();
+                    if (!string.IsNullOrWhiteSpace(colName))
                     {
-                        hasStickerColumn = true;
-                        break;
+                        existingColumns.Add(colName);
                     }
                 }
             }
 
-            if (!hasStickerColumn)
+            if (!existingColumns.Contains("StickerPhotoUrl"))
             {
                 using var alterCmd = conn.CreateCommand();
                 alterCmd.CommandText = "ALTER TABLE HealthRecords ADD COLUMN StickerPhotoUrl TEXT NOT NULL DEFAULT '';";
+                await alterCmd.ExecuteNonQueryAsync();
+            }
+
+            if (!existingColumns.Contains("VeterinarianName"))
+            {
+                using var alterCmd = conn.CreateCommand();
+                alterCmd.CommandText = "ALTER TABLE HealthRecords ADD COLUMN VeterinarianName TEXT NOT NULL DEFAULT '';";
                 await alterCmd.ExecuteNonQueryAsync();
             }
         }

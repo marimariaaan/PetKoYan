@@ -1070,6 +1070,52 @@
             document
                 .querySelectorAll(`[data-booster-toggle="${targetId}"]`)
                 .forEach((btn) => btn.setAttribute("aria-expanded", willShow ? "true" : "false"));
+            return;
+        }
+
+        // Health Record category / status filter pills (delegated so 3D card flips preserve behavior)
+        const catBtn = e.target.closest("[data-filter-category]");
+        const statBtn = e.target.closest("[data-filter-status]");
+        if (catBtn || statBtn) {
+            const cardRoot = (catBtn || statBtn).closest("[data-health-card-root]");
+            if (!cardRoot) return;
+
+            if (catBtn) {
+                cardRoot.querySelectorAll("[data-filter-category]").forEach((b) => b.classList.remove("active"));
+                catBtn.classList.add("active");
+            }
+            if (statBtn) {
+                cardRoot.querySelectorAll("[data-filter-status]").forEach((b) => b.classList.remove("active"));
+                statBtn.classList.add("active");
+            }
+
+            const activeCat = cardRoot.querySelector("[data-filter-category].active")?.getAttribute("data-filter-category") || "all";
+            const activeStat = cardRoot.querySelector("[data-filter-status].active")?.getAttribute("data-filter-status") || "all";
+
+            let visibleCount = 0;
+            cardRoot.querySelectorAll("[data-health-record-item]").forEach((item) => {
+                const itemCat = item.getAttribute("data-category") || "other";
+                const itemStat = item.getAttribute("data-status") || "upcoming";
+                const isEditing = item.classList.contains("vax-record-editing");
+                const matchesCat = activeCat === "all" || itemCat === activeCat;
+                const matchesStat = activeStat === "all" || itemStat === activeStat;
+                const show = isEditing || (matchesCat && matchesStat);
+                item.classList.toggle("hidden", !show);
+                if (show) visibleCount++;
+            });
+
+            const emptyMsg = cardRoot.querySelector("[data-health-filter-empty]");
+            if (emptyMsg) {
+                emptyMsg.classList.toggle("hidden", visibleCount > 0);
+            }
+
+            // Keep the Save PDF button synced with the active filter
+            const pdfLink = cardRoot.querySelector("[data-pdf-export-link]");
+            if (pdfLink) {
+                const baseUrl = pdfLink.getAttribute("data-base-url") || "/Passport/PrintHealthRecord";
+                const sep = baseUrl.includes("?") ? "&" : "?";
+                pdfLink.setAttribute("href", `${baseUrl}${sep}category=${encodeURIComponent(activeCat)}&status=${encodeURIComponent(activeStat)}`);
+            }
         }
     });
 

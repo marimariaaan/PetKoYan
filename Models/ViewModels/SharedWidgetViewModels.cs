@@ -33,6 +33,7 @@ public class HealthRecordCardViewModel
     public List<HealthRecord> Records { get; set; } = new();
     public bool Editable { get; set; }
     public bool IsEditing { get; set; }
+    public long? EditingRecordId { get; set; }
 }
 
 /// <summary>

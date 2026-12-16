@@ -1,69 +1,155 @@
 @*
     Reusable Health Record Card Partial (_HealthRecordCard.cshtml)
     - When Editable == false (Dashboard): renders a read-only preview linking to /Passport#health-record.
-    - When Editable == true (Passport): supports toggling inline edit mode, adding records without losing
-      unsaved edits, bulk saving changes, and deleting a record with confirmation.
+    - When Editable == true (Passport): supports filtering by category (Vaccines, Deworming, Preventives, Other)
+      and status (Past, Upcoming, Overdue), editing ONE record at a time, Veterinarian Name, Sticker/Certificate
+      scan & cut, age-aware Booster scheduling, .ics Calendar export, and Save as PDF.
 *@
 @using PetKoYan.Services
 @model HealthRecordCardViewModel
 @{
     var passportHealthUrl = Url.Action("Index", "Passport", new { petIndex = Model.ActivePetIndex }) + "#health-record";
+    var printPdfBaseUrl = Url.Action("PrintHealthRecord", "Passport", new { petIndex = Model.ActivePetIndex });
 }
 
-<section class="paper-card vaccine-card @(Model.Editable ? "" : "vaccine-preview")">
-    <div class="section-title">
-        <span class="round-icon">
-            @await Html.PartialAsync("_Icon", ("heart", 20))
-        </span>
-        <div>
-            <span class="kicker">appointments history</span>
-            <h3>Health Record</h3>
+<section class="paper-card vaccine-card @(Model.Editable ? "" : "vaccine-preview")" data-health-card-root>
+    <div class="section-title health-card-header">
+        <div class="health-header-left">
+            <span class="round-icon">
+                @await Html.PartialAsync("_Icon", ("heart", 20))
+            </span>
+            <div>
+                <span class="kicker">appointments history</span>
+                <h3>Health Record</h3>
+            </div>
         </div>
+
+        @if (Model.Editable)
+        {
+            <div class="health-header-actions">
+                <a href="@printPdfBaseUrl"
+                   target="_blank"
+                   rel="noopener"
+                   class="button health-pdf-btn"
+                   data-pdf-export-link
+                   data-base-url="@printPdfBaseUrl"
+                   title="Open printable Health Record to Save as PDF">
+                    @await Html.PartialAsync("_Icon", ("pdf", 15))
+                    <span>Save PDF</span>
+                </a>
+                <form asp-controller="Passport" asp-action="AddHealthRecord" method="post" class="inline-form">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="petId" value="@Model.PetId" />
+                    <input type="hidden" name="petIndex" value="@Model.ActivePetIndex" />
+                    <button type="submit" class="button health-add-btn">
+                        @await Html.PartialAsync("_Icon", ("plus", 15))
+                        <span>Add record</span>
+                    </button>
+                </form>
+            </div>
+        }
     </div>
 
-    @if (Model.Editable && Model.IsEditing)
+    @if (Model.Editable && Model.Records.Count > 0)
     {
-        @* Bulk Edit Form for all Health Records *@
-        <form asp-controller="Passport" asp-action="UpdateHealthRecords" method="post" id="health-records-edit-form">
-            @Html.AntiForgeryToken()
-            <input type="hidden" name="petId" value="@Model.PetId" />
-            <input type="hidden" name="petIndex" value="@Model.ActivePetIndex" />
+        <div class="health-filter-bar" data-health-filter-bar>
+            <div class="health-filter-row" role="group" aria-label="Filter by category">
+                <span class="health-filter-label">Type:</span>
+                <button type="button" class="health-filter-pill active" data-filter-category="all">All</button>
+                <button type="button" class="health-filter-pill" data-filter-category="vaccine">Vaccines</button>
+                <button type="button" class="health-filter-pill" data-filter-category="deworming">Deworming</button>
+                <button type="button" class="health-filter-pill" data-filter-category="preventive">Preventives</button>
+                <button type="button" class="health-filter-pill" data-filter-category="other">Other</button>
+            </div>
+            <div class="health-filter-row" role="group" aria-label="Filter by status">
+                <span class="health-filter-label">Status:</span>
+                <button type="button" class="health-filter-pill active" data-filter-status="all">All</button>
+                <button type="button" class="health-filter-pill" data-filter-status="completed">Past</button>
+                <button type="button" class="health-filter-pill" data-filter-status="upcoming">Upcoming</button>
+                <button type="button" class="health-filter-pill" data-filter-status="overdue">Overdue</button>
+            </div>
+        </div>
+    }
 
-            <div class="vaccine-list">
-                @if (Model.Records.Count == 0)
-                {
-                    <p class="mvc-empty-note">No health records yet. Click "Add record" below.</p>
-                }
-                else
-                {
-                    @for (int i = 0; i < Model.Records.Count; i++)
-                    {
-                        var rec = Model.Records[i];
-                        var isPlaceholder = string.Equals(rec.Name, "New health record", StringComparison.OrdinalIgnoreCase);
-                        var displayValue = isPlaceholder ? string.Empty : rec.Name;
-                        var badgeLetter = !string.IsNullOrWhiteSpace(displayValue) ? displayValue[..1].ToUpperInvariant() : "V";
+    <div class="vaccine-list" data-health-record-list>
+        @if (Model.Records.Count == 0)
+        {
+            <p class="mvc-empty-note">No health records yet.@(Model.Editable ? " Click \"Add record\" above to log a vaccine, deworming, or vet visit." : "")</p>
+        }
+        else
+        {
+            @foreach (var rec in Model.Records)
+            {
+                var isPlaceholder = string.Equals(rec.Name, "New health record", StringComparison.OrdinalIgnoreCase);
+                var displayValue = isPlaceholder ? string.Empty : rec.Name;
+                var badgeLetter = !string.IsNullOrWhiteSpace(displayValue) ? displayValue[..1].ToUpperInvariant() : "V";
+                var effectiveStatus = rec.EffectiveStatus;
+                var statusClass = effectiveStatus.ToString().ToLowerInvariant();
+                var categoryCode = BoosterScheduleHelper.ClassifyRecordCategory(rec.Name);
+                var hasSticker = !string.IsNullOrWhiteSpace(rec.StickerPhotoUrl);
+                var isEditingThis = Model.Editable && (Model.EditingRecordId == rec.Id || Model.IsEditing);
 
-                        <div>
-                            <span class="vax-icon">@badgeLetter</span>
-                            <div class="vaccine-fields">
-                                <input type="hidden" name="records[@i].Id" value="@rec.Id" />
-                                <input name="records[@i].Name"
-                                       value="@displayValue"
-                                       placeholder="e.g. Anti-rabies vaccine, Annual checkup"
-                                       aria-label="Health record name"
-                                       required />
-                                <div class="venue-card-footer">
-                                    <input type="date"
-                                           name="records[@i].AppointmentDate"
-                                           value="@(rec.AppointmentDate?.ToString("yyyy-MM-dd") ?? "")"
-                                           aria-label="Health record date" />
-                                    <input name="records[@i].Provider"
-                                           value="@rec.Provider"
-                                           placeholder="Clinic or veterinarian"
-                                           aria-label="Clinic or veterinarian" />
+                if (isEditingThis)
+                {
+                    <div class="vax-record-row vax-record-editing"
+                         data-health-record-item
+                         data-category="@categoryCode"
+                         data-status="@statusClass">
+                        <span class="vax-icon">@badgeLetter</span>
+                        <div class="vax-record-body">
+                            <form asp-controller="Passport" asp-action="UpdateSingleHealthRecord" method="post" class="single-record-edit-form">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="petIndex" value="@Model.ActivePetIndex" />
+                                <input type="hidden" name="record.Id" value="@rec.Id" />
+
+                                <div class="single-edit-grid">
+                                    <label class="single-edit-field single-edit-full">
+                                        <span>Vaccine / Treatment *</span>
+                                        <input name="record.Name"
+                                               value="@displayValue"
+                                               placeholder="e.g. Anti-rabies vaccine, Deworming, 5-in-1, Annual checkup"
+                                               required />
+                                    </label>
+
+                                    <label class="single-edit-field">
+                                        <span>Date</span>
+                                        <input type="date"
+                                               name="record.AppointmentDate"
+                                               value="@(rec.AppointmentDate?.ToString("yyyy-MM-dd") ?? "")" />
+                                    </label>
+
+                                    <label class="single-edit-field">
+                                        <span>Status</span>
+                                        <select name="record.Status">
+                                            <option value="@HealthRecordStatus.Completed" selected="@(rec.Status == HealthRecordStatus.Completed)">Completed (Past)</option>
+                                            <option value="@HealthRecordStatus.Upcoming" selected="@(rec.Status != HealthRecordStatus.Completed)">Upcoming</option>
+                                        </select>
+                                    </label>
+
+                                    <label class="single-edit-field">
+                                        <span>Clinic / Hospital</span>
+                                        <input name="record.Provider"
+                                               value="@rec.Provider"
+                                               placeholder="e.g. Happy Paws Vet Clinic" />
+                                    </label>
+
+                                    <label class="single-edit-field">
+                                        <span>Veterinarian Name</span>
+                                        <input name="record.VeterinarianName"
+                                               value="@rec.VeterinarianName"
+                                               placeholder="e.g. Dr. Maria Santos" />
+                                    </label>
+
+                                    <label class="single-edit-field single-edit-full">
+                                        <span>Notes (optional)</span>
+                                        <input name="record.Notes"
+                                               value="@rec.Notes"
+                                               placeholder="Lot #, dosage, weight at visit, or vet notes..." />
+                                    </label>
                                 </div>
+
                                 <div class="sticker-edit-section">
-                                    @if (!string.IsNullOrWhiteSpace(rec.StickerPhotoUrl))
+                                    @if (hasSticker)
                                     {
                                         <button type="button"
                                                 class="vaccine-sticker-card"
@@ -82,7 +168,7 @@
                                                 data-return-edit="true"
                                                 data-record-name="@(string.IsNullOrWhiteSpace(displayValue) ? "Vaccine Proof" : displayValue)">
                                             @await Html.PartialAsync("_Icon", ("camera", 14))
-                                            <span>@(string.IsNullOrWhiteSpace(rec.StickerPhotoUrl) ? "Scan sticker / cert" : "Rescan")</span>
+                                            <span>@(hasSticker ? "Rescan" : "Scan sticker / cert")</span>
                                         </button>
                                         <button type="button"
                                                 class="sticker-action-pill"
@@ -92,9 +178,9 @@
                                                 data-return-edit="true"
                                                 data-record-name="@(string.IsNullOrWhiteSpace(displayValue) ? "Vaccine Proof" : displayValue)">
                                             @await Html.PartialAsync("_Icon", ("upload", 14))
-                                            <span>@(string.IsNullOrWhiteSpace(rec.StickerPhotoUrl) ? "Upload & cut" : "Replace")</span>
+                                            <span>@(hasSticker ? "Replace" : "Upload & cut")</span>
                                         </button>
-                                        @if (!string.IsNullOrWhiteSpace(rec.StickerPhotoUrl))
+                                        @if (hasSticker)
                                         {
                                             <button type="submit"
                                                     form="@($"remove-sticker-form-{rec.Id}")"
@@ -105,92 +191,42 @@
                                         }
                                     </div>
                                 </div>
-                            </div>
-                            <div class="vaccine-actions">
-                                <select name="records[@i].Status" aria-label="Health record status">
-                                    <option value="@HealthRecordStatus.Completed" selected="@(rec.Status == HealthRecordStatus.Completed)">Completed</option>
-                                    <option value="@HealthRecordStatus.Upcoming" selected="@(rec.Status != HealthRecordStatus.Completed)">Upcoming</option>
-                                </select>
-                                @if (rec.IsOverdue)
-                                {
-                                    <span class="status overdue" title="Past scheduled date — mark Completed or reschedule">Overdue</span>
-                                }
-                                <button type="button"
-                                        class="delete-vaccine"
-                                        aria-label="@($"Delete {(string.IsNullOrWhiteSpace(displayValue) ? "this" : displayValue)} record")"
-                                        data-confirm-form="@($"delete-hr-form-{rec.Id}")"
-                                        data-confirm-title="Delete health record?"
-                                        data-confirm-message="@($"This will remove {(string.IsNullOrWhiteSpace(displayValue) ? "this health record" : displayValue)} from your pet’s passport.")"
-                                        data-confirm-ok="Delete record"
-                                        data-confirm-cancel="Keep record"
-                                        data-confirm-destructive="true">
-                                    @await Html.PartialAsync("_Icon", ("close", 15))
-                                </button>
-                            </div>
+
+                                <div class="single-edit-actions">
+                                    <button type="submit" class="button single-save-btn">
+                                        @await Html.PartialAsync("_Icon", ("check", 15))
+                                        <span>Save record</span>
+                                    </button>
+                                    <a href="@passportHealthUrl" class="text-button">Cancel</a>
+                                    <button type="button"
+                                            class="sticker-remove-link single-delete-link"
+                                            data-confirm-form="@($"delete-hr-form-{rec.Id}")"
+                                            data-confirm-title="Delete health record?"
+                                            data-confirm-message="@($"This will remove {(string.IsNullOrWhiteSpace(displayValue) ? "this health record" : displayValue)} from your pet’s passport.")"
+                                            data-confirm-ok="Delete record"
+                                            data-confirm-cancel="Keep record"
+                                            data-confirm-destructive="true">
+                                        Delete
+                                    </button>
+                                </div>
+                            </form>
                         </div>
-                    }
+                    </div>
                 }
-            </div>
-
-            @* Submits to AddHealthRecord while carrying all current input values; formnovalidate lets users add a row even if a previous row's name is still blank *@
-            <button type="submit"
-                    formaction="@Url.Action("AddHealthRecord", "Passport")"
-                    formnovalidate
-                    class="button add-vaccine"
-                    style="margin-top: 10px;">
-                @await Html.PartialAsync("_Icon", ("plus", 16))
-                Add record
-            </button>
-
-            <button type="submit" class="button outline-button mvc-save-health-btn">
-                Save health notes
-            </button>
-        </form>
-
-        @* Hidden delete & sticker remove forms (one per record) — kept outside the bulk edit form to avoid nested forms *@
-        @foreach (var rec in Model.Records)
-        {
-            <form asp-controller="Passport" asp-action="DeleteHealthRecord" method="post" id="@($"delete-hr-form-{rec.Id}")" class="hidden">
-                @Html.AntiForgeryToken()
-                <input type="hidden" name="recordId" value="@rec.Id" />
-                <input type="hidden" name="petIndex" value="@Model.ActivePetIndex" />
-            </form>
-
-            @if (!string.IsNullOrWhiteSpace(rec.StickerPhotoUrl))
-            {
-                <form asp-controller="Passport" asp-action="RemoveSticker" method="post" id="@($"remove-sticker-form-{rec.Id}")" class="hidden">
-                    @Html.AntiForgeryToken()
-                    <input type="hidden" name="recordId" value="@rec.Id" />
-                    <input type="hidden" name="petIndex" value="@Model.ActivePetIndex" />
-                    <input type="hidden" name="returnToEdit" value="true" />
-                </form>
-            }
-        }
-    }
-    else
-    {
-        @* Read-only display of Health Records *@
-        <div class="vaccine-list">
-            @if (Model.Records.Count == 0)
-            {
-                <p class="mvc-empty-note">No health records yet.</p>
-            }
-            else
-            {
-                @foreach (var rec in Model.Records)
+                else
                 {
-                    var badgeLetter = !string.IsNullOrWhiteSpace(rec.Name) ? rec.Name[..1].ToUpperInvariant() : "V";
-                    var effectiveStatus = rec.EffectiveStatus;
-                    var statusClass = effectiveStatus.ToString().ToLowerInvariant();
-                    var hasSticker = !string.IsNullOrWhiteSpace(rec.StickerPhotoUrl);
                     var canScheduleBooster = Model.Editable && effectiveStatus == HealthRecordStatus.Completed;
                     var canExportCalendar = effectiveStatus != HealthRecordStatus.Completed && rec.AppointmentDate.HasValue;
                     var boosterSuggestion = canScheduleBooster
                         ? BoosterScheduleHelper.SuggestNextBooster(Model.PetAnimalType, Model.PetBirthday, rec.Name, rec.AppointmentDate)
                         : null;
                     var baseDateIso = (rec.AppointmentDate ?? DateOnly.FromDateTime(DateTime.Today)).ToString("yyyy-MM-dd");
+                    var editSingleUrl = Url.Action("Index", "Passport", new { petIndex = Model.ActivePetIndex, editRecordId = rec.Id }) + "#health-record";
 
-                    <div class="vax-record-row">
+                    <div class="vax-record-row"
+                         data-health-record-item
+                         data-category="@categoryCode"
+                         data-status="@statusClass">
                         <span class="vax-icon">@badgeLetter</span>
                         <div class="vax-record-body">
                             <p>
@@ -199,6 +235,14 @@
                                 @if (!string.IsNullOrWhiteSpace(rec.Provider))
                                 {
                                     <small class="vax-provider">@rec.Provider</small>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(rec.VeterinarianName))
+                                {
+                                    <small class="vax-vet">Vet: @rec.VeterinarianName</small>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(rec.Notes))
+                                {
+                                    <small class="vax-notes">@rec.Notes</small>
                                 }
                             </p>
 
@@ -215,9 +259,17 @@
                                 </div>
                             }
 
-                            @if (canScheduleBooster || canExportCalendar)
+                            @if (Model.Editable || canExportCalendar)
                             {
                                 <div class="vax-record-tools">
+                                    @if (Model.Editable)
+                                    {
+                                        <a href="@editSingleUrl" class="vax-tool-pill" title="Edit this health record">
+                                            @await Html.PartialAsync("_Icon", ("edit", 13))
+                                            <span>Edit</span>
+                                        </a>
+                                    }
+
                                     @if (canExportCalendar)
                                     {
                                         <a asp-controller="Passport"
@@ -257,6 +309,7 @@
                                     <input type="hidden" name="petIndex" value="@Model.ActivePetIndex" />
                                     <input type="hidden" name="baseDate" value="@baseDateIso" />
                                     <input type="hidden" name="provider" value="@rec.Provider" />
+                                    <input type="hidden" name="veterinarianName" value="@rec.VeterinarianName" />
 
                                     <div class="booster-hint">
                                         <strong>Age-aware suggestion:</strong> @boosterSuggestion.ReasonLabel — adjust anytime to match your vet's card.
@@ -310,23 +363,37 @@
                     </div>
                 }
             }
-        </div>
 
-        @if (Model.Editable)
-        {
-            <a asp-controller="Passport"
-               asp-action="Index"
-               asp-route-petIndex="@Model.ActivePetIndex"
-               asp-route-editHealth="true"
-               class="button outline-button mvc-block-link">
-                Edit health notes
-            </a>
+            <p class="mvc-empty-note hidden" data-health-filter-empty>No health records match this filter.</p>
         }
-        else
+    </div>
+
+    @if (Model.Editable)
+    {
+        @* Hidden delete & sticker remove forms kept outside edit forms to prevent nested forms *@
+        @foreach (var rec in Model.Records)
         {
-            <a href="@passportHealthUrl" class="button outline-button mvc-block-link">
-                Open in Pet Passport →
-            </a>
+            <form asp-controller="Passport" asp-action="DeleteHealthRecord" method="post" id="@($"delete-hr-form-{rec.Id}")" class="hidden">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="recordId" value="@rec.Id" />
+                <input type="hidden" name="petIndex" value="@Model.ActivePetIndex" />
+            </form>
+
+            @if (!string.IsNullOrWhiteSpace(rec.StickerPhotoUrl))
+            {
+                <form asp-controller="Passport" asp-action="RemoveSticker" method="post" id="@($"remove-sticker-form-{rec.Id}")" class="hidden">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="recordId" value="@rec.Id" />
+                    <input type="hidden" name="petIndex" value="@Model.ActivePetIndex" />
+                    <input type="hidden" name="returnToEdit" value="true" />
+                </form>
+            }
         }
+    }
+    else
+    {
+        <a href="@passportHealthUrl" class="button outline-button mvc-block-link">
+            Open in Pet Passport →
+        </a>
     }
 </section>
