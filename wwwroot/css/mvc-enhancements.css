@@ -516,14 +516,14 @@ a.button {
 
 .mvc-empty-note {
     padding: 12px 4px;
-    font-size: 12px;
+    font-size: 14px;
     font-weight: 700;
-    opacity: 0.75;
+    opacity: 0.8;
 }
 
 .mvc-detail-address {
     margin-top: 6px;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 800;
     color: var(--terracotta);
 }
@@ -542,7 +542,7 @@ a.button {
     border-radius: 14px;
     border: 3px solid var(--yellow);
     box-shadow: 6px 7px 0 var(--dark-chocolate);
-    font: 800 13px Quicksand, sans-serif;
+    font: 800 14px Quicksand, sans-serif;
     animation: rise 0.25s ease-out;
 }
 
@@ -722,22 +722,22 @@ a.button {
 }
 
 .notif-dropdown-header strong {
-    font-size: 14px;
+    font-size: 15px;
     color: var(--dark-chocolate);
 }
 
 .notif-sub {
-    font-size: 11px;
+    font-size: 12.5px;
     font-weight: 700;
     color: var(--terracotta);
 }
 
 .notif-empty {
     padding: 18px 14px;
-    font-size: 12px;
+    font-size: 13.5px;
     font-weight: 700;
     color: var(--dark-chocolate);
-    opacity: 0.78;
+    opacity: 0.8;
     text-align: center;
 }
 
@@ -775,26 +775,26 @@ a.button {
 }
 
 .notif-item-main strong {
-    font-size: 13px;
+    font-size: 14.5px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
 .notif-item-main small {
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 700;
-    opacity: 0.85;
+    opacity: 0.88;
 }
 
 .notif-pet-tag {
     display: inline-block;
     width: fit-content;
-    padding: 1px 7px;
+    padding: 2px 8px;
     border-radius: 999px;
     background: #f4e6c8;
     color: var(--dark-chocolate);
-    font-size: 10px;
+    font-size: 11.5px;
     font-weight: 800;
 }
 
@@ -865,12 +865,12 @@ a.button {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    padding: 4px 10px;
+    padding: 6px 12px;
     border-radius: 999px;
     border: 1.5px solid var(--line);
     background: #fff;
     color: var(--dark-chocolate);
-    font: 800 11px Quicksand, sans-serif;
+    font: 800 13px Quicksand, sans-serif;
     text-decoration: none;
     cursor: pointer;
     transition: background 0.15s ease, transform 0.15s ease;
@@ -970,12 +970,12 @@ a.button {
 }
 
 .sticker-preset-tab {
-    padding: 8px 10px;
+    padding: 9px 10px;
     border: 0;
     border-radius: 8px;
     background: transparent;
     color: var(--dark-chocolate);
-    font: 800 12px Quicksand, sans-serif;
+    font: 800 13.5px Quicksand, sans-serif;
     cursor: pointer;
     transition: background 0.15s ease, color 0.15s ease;
 }
@@ -1002,7 +1002,7 @@ a.button {
 }
 
 .sticker-studio-sub {
-    font-size: 12px;
+    font-size: 13.5px;
     font-weight: 700;
     color: var(--terracotta);
     margin-top: 2px;
@@ -1014,7 +1014,7 @@ a.button {
     border: 2px solid var(--coral);
     background: #fff0ed;
     color: #8c2a1e;
-    font-size: 12px;
+    font-size: 13.5px;
     font-weight: 700;
 }
 
@@ -1117,10 +1117,10 @@ a.button {
 }
 
 .sticker-crop-tip {
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 700;
     color: var(--dark-chocolate);
-    opacity: 0.78;
+    opacity: 0.82;
 }
 
 .sticker-crop-sliders {
@@ -1136,7 +1136,7 @@ a.button {
     display: flex;
     align-items: center;
     gap: 10px;
-    font: 800 12px Quicksand, sans-serif;
+    font: 800 13.5px Quicksand, sans-serif;
     color: var(--dark-chocolate);
 }
 
@@ -1161,7 +1161,7 @@ a.button {
     border-radius: 12px;
     background: var(--terracotta);
     color: #fff;
-    font: 800 13px Quicksand, sans-serif;
+    font: 800 14px Quicksand, sans-serif;
     box-shadow: 0 4px 0 var(--dark-chocolate);
 }
 
@@ -1174,14 +1174,14 @@ a.button {
     border: 2px solid var(--line);
     background: #fff;
     color: var(--dark-chocolate);
-    font: 800 12px Quicksand, sans-serif;
+    font: 800 13.5px Quicksand, sans-serif;
 }
 
 .sticker-remove-link {
     background: transparent;
     border: 0;
     color: var(--coral);
-    font: 800 11px Quicksand, sans-serif;
+    font: 800 13px Quicksand, sans-serif;
     cursor: pointer;
     padding: 2px 6px;
     text-decoration: underline;
@@ -1248,10 +1248,10 @@ a.button {
 }
 
 .booster-hint {
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 700;
     color: #2f5b3f;
-    line-height: 1.4;
+    line-height: 1.45;
 }
 
 .booster-fields {
@@ -1263,11 +1263,11 @@ a.button {
 .booster-fields input,
 .booster-fields select {
     width: 100%;
-    padding: 8px 10px;
+    padding: 9px 12px;
     border-radius: 10px;
     border: 2px solid var(--line);
     background: #fff;
-    font: 700 12px Quicksand, sans-serif;
+    font: 700 14px Quicksand, sans-serif;
     color: var(--ink);
 }
 
@@ -1282,11 +1282,11 @@ a.button {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 8px 14px;
+    padding: 9px 15px;
     border-radius: 10px;
     background: var(--sage);
     color: #fff;
-    font: 800 12px Quicksand, sans-serif;
+    font: 800 13.5px Quicksand, sans-serif;
     box-shadow: 0 3px 0 var(--dark-chocolate);
 }
 
@@ -1383,8 +1383,8 @@ body {
 
     .sidebar nav a.button span {
         display: block !important;
-        font-size: 10px;
-        line-height: 1.1;
+        font-size: 11.5px;
+        line-height: 1.15;
         font-weight: 800;
         white-space: nowrap;
         overflow: hidden;
@@ -1398,9 +1398,9 @@ body {
     }
 
     .sidebar .logout {
-        padding: 6px 8px !important;
+        padding: 7px 9px !important;
         margin: 0 !important;
-        font-size: 10px !important;
+        font-size: 11.5px !important;
         white-space: nowrap;
         border-radius: 10px;
     }
@@ -1557,13 +1557,13 @@ body {
 
     .calendar-grid button,
     .calendar-grid .calendar-day-cell {
-        font-size: 12px;
+        font-size: 13.5px;
         padding: 6px 2px;
     }
 
     .sticker-preset-tab {
-        font-size: 11px;
-        padding: 7px 6px;
+        font-size: 12.5px;
+        padding: 8px 6px;
     }
 
     .booster-actions {
@@ -1610,9 +1610,9 @@ body {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 7px 12px;
+    padding: 8px 14px;
     border-radius: 10px;
-    font: 800 12px Quicksand, sans-serif;
+    font: 800 13.5px Quicksand, sans-serif;
     cursor: pointer;
 }
 
@@ -1652,18 +1652,18 @@ body {
 }
 
 .health-filter-label {
-    font: 800 11px Quicksand, sans-serif;
+    font: 800 13px Quicksand, sans-serif;
     color: var(--terracotta);
-    min-width: 44px;
+    min-width: 48px;
 }
 
 .health-filter-pill {
-    padding: 4px 10px;
+    padding: 5px 12px;
     border-radius: 999px;
     border: 1.5px solid var(--line);
     background: #fff;
     color: var(--dark-chocolate);
-    font: 800 11px Quicksand, sans-serif;
+    font: 800 13px Quicksand, sans-serif;
     cursor: pointer;
     transition: background 0.14s ease, color 0.14s ease;
 }
@@ -1726,18 +1726,18 @@ body {
 }
 
 .single-edit-field span {
-    font: 800 11px Quicksand, sans-serif;
+    font: 800 13px Quicksand, sans-serif;
     color: var(--terracotta);
 }
 
 .single-edit-field input,
 .single-edit-field select {
     width: 100%;
-    padding: 8px 10px;
+    padding: 9px 12px;
     border-radius: 10px;
     border: 2px solid var(--line);
     background: #fff;
-    font: 700 12.5px Quicksand, sans-serif;
+    font: 700 14px Quicksand, sans-serif;
     color: var(--ink);
 }
 
@@ -1753,12 +1753,41 @@ body {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 8px 14px;
+    padding: 9px 16px;
     border-radius: 10px;
     background: var(--terracotta);
     color: #fff;
-    font: 800 12px Quicksand, sans-serif;
+    font: 800 13.5px Quicksand, sans-serif;
     box-shadow: 0 3px 0 var(--dark-chocolate);
+}
+
+/* Global typography readability lift for small labels & metadata */
+.kicker {
+    font-size: 12.5px !important;
+}
+
+.detail-grid span,
+.allergies > span,
+.important-notes > span {
+    font-size: 13px !important;
+}
+
+.vaccine-list p strong {
+    font-size: 15.5px;
+}
+
+.vaccine-list p small {
+    font-size: 13px;
+}
+
+.vaccine-list .status {
+    font-size: 12.5px;
+}
+
+.calendar-appt-link span,
+.calendar-appt-link strong,
+.calendar-note {
+    font-size: 13px;
 }
 
 .single-delete-link {
