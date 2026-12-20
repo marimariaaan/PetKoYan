@@ -1880,17 +1880,44 @@ body {
     font-size: 13.5px;
 }
 
-.playdate-filter-grid {
+.playdate-discover-layout {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
-    gap: 10px;
-    align-items: end;
+    grid-template-columns: minmax(0, 1fr) 310px;
+    gap: 24px;
+    align-items: start;
+}
+
+.playdate-filter-card {
+    padding: 20px 18px !important;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    position: sticky;
+    top: 16px;
+}
+
+.playdate-filter-header h3 {
+    margin: 2px 0 0;
+    font-size: 20px;
+    color: var(--dark-chocolate);
+}
+
+.playdate-filter-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
 }
 
 .playdate-filter-actions {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
+    margin-top: 4px;
+}
+
+.playdate-filter-actions .single-save-btn {
+    flex: 1;
+    justify-content: center;
 }
 
 .playdate-deck-stage {
@@ -2468,8 +2495,12 @@ body {
 
 /* Mobile adjustments for Playdate Matcher, Forum, and 7-item Bottom Nav */
 @media (max-width: 980px) {
-    .playdate-filter-grid {
-        grid-template-columns: 1fr 1fr;
+    .playdate-discover-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .playdate-filter-card {
+        position: static;
     }
 
     .forum-layout {

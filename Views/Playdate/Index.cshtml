@@ -65,143 +65,150 @@
 
     @if (Model.ActiveTab == "discover")
     {
-        <form asp-controller="Playdate" asp-action="Index" method="get" class="paper-card playdate-filter-card">
-            <input type="hidden" name="petIndex" value="@Model.ActivePetIndex" />
-            <input type="hidden" name="tab" value="discover" />
-            <div class="playdate-filter-grid">
-                <label class="single-edit-field">
-                    <span>Energy Level</span>
-                    <select name="energy">
-                        <option value="">Any energy</option>
-                        <option value="@PetEnergyLevel.Chill" selected="@(Model.EnergyFilter == PetEnergyLevel.Chill)">Chill</option>
-                        <option value="@PetEnergyLevel.Playful" selected="@(Model.EnergyFilter == PetEnergyLevel.Playful)">Playful</option>
-                        <option value="@PetEnergyLevel.Zoomies" selected="@(Model.EnergyFilter == PetEnergyLevel.Zoomies)">Zoomies (High)</option>
-                    </select>
-                </label>
+        <div class="playdate-discover-layout">
+            <div class="playdate-deck-stage" id="playdate-deck-stage" data-from-pet-id="@pet.Id" data-pet-index="@Model.ActivePetIndex">
+                <form id="playdate-antiforgery-form" class="hidden">@Html.AntiForgeryToken()</form>
 
-                <label class="single-edit-field">
-                    <span>Size</span>
-                    <select name="size">
-                        <option value="">Any size</option>
-                        <option value="@PetSize.Small" selected="@(Model.SizeFilter == PetSize.Small)">Small</option>
-                        <option value="@PetSize.Medium" selected="@(Model.SizeFilter == PetSize.Medium)">Medium</option>
-                        <option value="@PetSize.Large" selected="@(Model.SizeFilter == PetSize.Large)">Large</option>
-                    </select>
-                </label>
-
-                <label class="single-edit-field">
-                    <span>Area / City</span>
-                    <input name="area" value="@(Model.AreaFilter == "all" ? "" : Model.AreaFilter)" placeholder="e.g. Quezon City, Makati, BGC" />
-                </label>
-
-                <label class="single-edit-field">
-                    <span>Breed / Species</span>
-                    <input name="breed" value="@Model.BreedQuery" placeholder="e.g. Aspin, Puspin, Shih Tzu" />
-                </label>
-
-                <div class="playdate-filter-actions">
-                    <button type="submit" class="button single-save-btn">Apply Filters</button>
-                    <a asp-controller="Playdate" asp-action="Index" asp-route-petIndex="@Model.ActivePetIndex" class="text-button">Reset</a>
-                </div>
-            </div>
-        </form>
-
-        <div class="playdate-deck-stage" id="playdate-deck-stage" data-from-pet-id="@pet.Id" data-pet-index="@Model.ActivePetIndex">
-            <form id="playdate-antiforgery-form" class="hidden">@Html.AntiForgeryToken()</form>
-
-            @if (Model.Candidates.Count == 0)
-            {
-                <div class="paper-card playdate-empty-card">
-                    <h3>You’ve seen all playdate buddies for now!</h3>
-                    <p>Try widening your energy/size/area filters, or bring back passed pets to swipe again.</p>
-                    <form asp-controller="Playdate" asp-action="ResetPasses" method="post">
-                        @Html.AntiForgeryToken()
-                        <input type="hidden" name="fromPetId" value="@pet.Id" />
-                        <input type="hidden" name="petIndex" value="@Model.ActivePetIndex" />
-                        <button type="submit" class="button single-save-btn">Bring Back Passed Pets</button>
-                    </form>
-                </div>
-            }
-            else
-            {
-                <div class="playdate-card-stack" id="playdate-card-stack">
-                    @for (var i = Model.Candidates.Count - 1; i >= 0; i--)
-                    {
-                        var c = Model.Candidates[i];
-                        var cPet = c.Pet;
-                        var cPhoto = string.IsNullOrWhiteSpace(cPet.PhotoUrl) ? "/assets/default-pet.svg" : cPet.PhotoUrl;
-                        var cName = string.IsNullOrWhiteSpace(cPet.Name) ? "Friendly Pet" : cPet.Name;
-                        <article class="playdate-swipe-card"
-                                 data-swipe-card
-                                 data-to-pet-id="@cPet.Id"
-                                 data-pet-name="@cName">
-                            <span class="swipe-stamp stamp-like">PLAYDATE!</span>
-                            <span class="swipe-stamp stamp-pass">PASS</span>
-
-                            <div class="playdate-card-photo">
-                                <img src="@cPhoto" alt="@cName" draggable="false" />
-                                <span class="playdate-compat-badge">@c.CompatibilityScore% match</span>
-                            </div>
-
-                            <div class="playdate-card-body">
-                                <div class="playdate-card-title">
-                                    <h2>@cName</h2>
-                                    <span class="playdate-owner-tag">@($"@{c.OwnerUsername}")</span>
-                                </div>
-                                <p class="playdate-breed-line">
-                                    @(string.IsNullOrWhiteSpace(cPet.Breed) ? cPet.AnimalType : $"{cPet.AnimalType} · {cPet.Breed}")
-                                    @if (!string.IsNullOrWhiteSpace(cPet.Area))
-                                    {
-                                        @($" · 📍 {cPet.Area}")
-                                    }
-                                </p>
-
-                                <div class="playdate-tags">
-                                    <span class="playdate-tag energy">⚡ @cPet.EnergyLevel</span>
-                                    <span class="playdate-tag size">📏 @cPet.Size</span>
-                                    @foreach (var reason in c.MatchReasons.Take(2))
-                                    {
-                                        <span class="playdate-tag match-reason">✓ @reason</span>
-                                    }
-                                </div>
-
-                                @if (!string.IsNullOrWhiteSpace(cPet.PlaydateBio))
-                                {
-                                    <p class="playdate-bio">@cPet.PlaydateBio</p>
-                                }
-                            </div>
-                        </article>
-                    }
-                </div>
-
-                <div class="playdate-swipe-controls" id="playdate-swipe-controls">
-                    <button type="button" class="playdate-action-btn pass-btn" id="playdate-pass-btn" aria-label="Pass">
-                        @await Html.PartialAsync("_Icon", ("close", 24))
-                        <span>Pass</span>
-                    </button>
-                    <button type="button" class="playdate-action-btn like-btn" id="playdate-like-btn" aria-label="Like for playdate">
-                        @await Html.PartialAsync("_Icon", ("heart", 24))
-                        <span>Playdate!</span>
-                    </button>
-                </div>
-
-                <div class="paper-card playdate-empty-card hidden" id="playdate-deck-done">
-                    <h3>You’ve swiped through everyone nearby!</h3>
-                    <p>Check your mutual matches or bring back passed pets anytime.</p>
-                    <div class="playdate-done-actions">
-                        <a asp-controller="Playdate" asp-action="Index" asp-route-petIndex="@Model.ActivePetIndex" asp-route-tab="matches"
-                           class="button single-save-btn">
-                            View Matches
-                        </a>
+                @if (Model.Candidates.Count == 0)
+                {
+                    <div class="paper-card playdate-empty-card">
+                        <h3>You’ve seen all playdate buddies for now!</h3>
+                        <p>Try widening your energy/size/area filters on the right, or bring back passed pets to swipe again.</p>
                         <form asp-controller="Playdate" asp-action="ResetPasses" method="post">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="fromPetId" value="@pet.Id" />
                             <input type="hidden" name="petIndex" value="@Model.ActivePetIndex" />
-                            <button type="submit" class="button health-pdf-btn">Bring Back Passed Pets</button>
+                            <button type="submit" class="button single-save-btn">Bring Back Passed Pets</button>
                         </form>
                     </div>
+                }
+                else
+                {
+                    <div class="playdate-card-stack" id="playdate-card-stack">
+                        @for (var i = Model.Candidates.Count - 1; i >= 0; i--)
+                        {
+                            var c = Model.Candidates[i];
+                            var cPet = c.Pet;
+                            var cPhoto = string.IsNullOrWhiteSpace(cPet.PhotoUrl) ? "/assets/default-pet.svg" : cPet.PhotoUrl;
+                            var cName = string.IsNullOrWhiteSpace(cPet.Name) ? "Friendly Pet" : cPet.Name;
+                            <article class="playdate-swipe-card"
+                                     data-swipe-card
+                                     data-to-pet-id="@cPet.Id"
+                                     data-pet-name="@cName">
+                                <span class="swipe-stamp stamp-like">PLAYDATE!</span>
+                                <span class="swipe-stamp stamp-pass">PASS</span>
+
+                                <div class="playdate-card-photo">
+                                    <img src="@cPhoto" alt="@cName" draggable="false" />
+                                    <span class="playdate-compat-badge">@c.CompatibilityScore% match</span>
+                                </div>
+
+                                <div class="playdate-card-body">
+                                    <div class="playdate-card-title">
+                                        <h2>@cName</h2>
+                                        <span class="playdate-owner-tag">@($"@{c.OwnerUsername}")</span>
+                                    </div>
+                                    <p class="playdate-breed-line">
+                                        @(string.IsNullOrWhiteSpace(cPet.Breed) ? cPet.AnimalType : $"{cPet.AnimalType} · {cPet.Breed}")
+                                        @if (!string.IsNullOrWhiteSpace(cPet.Area))
+                                        {
+                                            @($" · 📍 {cPet.Area}")
+                                        }
+                                    </p>
+
+                                    <div class="playdate-tags">
+                                        <span class="playdate-tag energy">⚡ @cPet.EnergyLevel</span>
+                                        <span class="playdate-tag size">📏 @cPet.Size</span>
+                                        @foreach (var reason in c.MatchReasons.Take(2))
+                                        {
+                                            <span class="playdate-tag match-reason">✓ @reason</span>
+                                        }
+                                    </div>
+
+                                    @if (!string.IsNullOrWhiteSpace(cPet.PlaydateBio))
+                                    {
+                                        <p class="playdate-bio">@cPet.PlaydateBio</p>
+                                    }
+                                </div>
+                            </article>
+                        }
+                    </div>
+
+                    <div class="playdate-swipe-controls" id="playdate-swipe-controls">
+                        <button type="button" class="playdate-action-btn pass-btn" id="playdate-pass-btn" aria-label="Pass">
+                            @await Html.PartialAsync("_Icon", ("close", 24))
+                            <span>Pass</span>
+                        </button>
+                        <button type="button" class="playdate-action-btn like-btn" id="playdate-like-btn" aria-label="Like for playdate">
+                            @await Html.PartialAsync("_Icon", ("heart", 24))
+                            <span>Playdate!</span>
+                        </button>
+                    </div>
+
+                    <div class="paper-card playdate-empty-card hidden" id="playdate-deck-done">
+                        <h3>You’ve swiped through everyone nearby!</h3>
+                        <p>Check your mutual matches or bring back passed pets anytime.</p>
+                        <div class="playdate-done-actions">
+                            <a asp-controller="Playdate" asp-action="Index" asp-route-petIndex="@Model.ActivePetIndex" asp-route-tab="matches"
+                               class="button single-save-btn">
+                                View Matches
+                            </a>
+                            <form asp-controller="Playdate" asp-action="ResetPasses" method="post">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="fromPetId" value="@pet.Id" />
+                                <input type="hidden" name="petIndex" value="@Model.ActivePetIndex" />
+                                <button type="submit" class="button health-pdf-btn">Bring Back Passed Pets</button>
+                            </form>
+                        </div>
+                    </div>
+                }
+            </div>
+
+            <aside class="paper-card playdate-filter-card">
+                <div class="playdate-filter-header">
+                    <span class="kicker">find your match</span>
+                    <h3>Filter Buddies</h3>
                 </div>
-            }
+                <form asp-controller="Playdate" asp-action="Index" method="get" class="playdate-filter-grid">
+                    <input type="hidden" name="petIndex" value="@Model.ActivePetIndex" />
+                    <input type="hidden" name="tab" value="discover" />
+
+                    <label class="single-edit-field">
+                        <span>Energy Level</span>
+                        <select name="energy">
+                            <option value="">Any energy</option>
+                            <option value="@PetEnergyLevel.Chill" selected="@(Model.EnergyFilter == PetEnergyLevel.Chill)">Chill</option>
+                            <option value="@PetEnergyLevel.Playful" selected="@(Model.EnergyFilter == PetEnergyLevel.Playful)">Playful</option>
+                            <option value="@PetEnergyLevel.Zoomies" selected="@(Model.EnergyFilter == PetEnergyLevel.Zoomies)">Zoomies (High)</option>
+                        </select>
+                    </label>
+
+                    <label class="single-edit-field">
+                        <span>Size</span>
+                        <select name="size">
+                            <option value="">Any size</option>
+                            <option value="@PetSize.Small" selected="@(Model.SizeFilter == PetSize.Small)">Small</option>
+                            <option value="@PetSize.Medium" selected="@(Model.SizeFilter == PetSize.Medium)">Medium</option>
+                            <option value="@PetSize.Large" selected="@(Model.SizeFilter == PetSize.Large)">Large</option>
+                        </select>
+                    </label>
+
+                    <label class="single-edit-field">
+                        <span>Area / City</span>
+                        <input name="area" value="@(Model.AreaFilter == "all" ? "" : Model.AreaFilter)" placeholder="e.g. Quezon City, Makati, BGC" />
+                    </label>
+
+                    <label class="single-edit-field">
+                        <span>Breed / Species</span>
+                        <input name="breed" value="@Model.BreedQuery" placeholder="e.g. Aspin, Puspin, Shih Tzu" />
+                    </label>
+
+                    <div class="playdate-filter-actions">
+                        <button type="submit" class="button single-save-btn">Apply Filters</button>
+                        <a asp-controller="Playdate" asp-action="Index" asp-route-petIndex="@Model.ActivePetIndex" class="text-button">Reset</a>
+                    </div>
+                </form>
+            </aside>
         </div>
     }
     else if (Model.ActiveTab == "matches")
