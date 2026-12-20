@@ -27,3 +27,17 @@ public enum PlaceType
     Cafe,
     Others
 }
+
+public enum PetEnergyLevel
+{
+    Chill,
+    Playful,
+    Zoomies
+}
+
+public enum PetSize
+{
+    Small,
+    Medium,
+    Large
+}

@@ -31,8 +31,9 @@ public static class DbInitializer
         // Creates petkoyan.db and all tables defined in PetKoYanDbContext if missing.
         await db.Database.EnsureCreatedAsync();
 
-        // Ensure newer columns exist on already-created SQLite databases (idempotent).
+        // Ensure newer columns & community tables exist on already-created SQLite databases (idempotent).
         await EnsureHealthRecordColumnsAsync(db);
+        await EnsurePlaydateAndForumSchemaAsync(db);
 
         // Ensure the single Admin identity always exists in the Users table.
         await EnsureAdminAccountAsync(db, passwordHasher);
@@ -56,6 +57,9 @@ public static class DbInitializer
             db.Places.AddRange(CreateDefaultPlaces());
             await db.SaveChangesAsync();
         }
+
+        // Seed Furparent Forum sub-forums, starter threads, and community Playdate Matcher pets (idempotent).
+        await SeedCommunityDataAsync(db, passwordHasher);
     }
 
     private static async Task EnsureHealthRecordColumnsAsync(PetKoYanDbContext db)
@@ -97,6 +101,277 @@ public static class DbInitializer
         finally
         {
             if (shouldClose) await conn.CloseAsync();
+        }
+    }
+
+    private static async Task EnsurePlaydateAndForumSchemaAsync(PetKoYanDbContext db)
+    {
+        var conn = db.Database.GetDbConnection();
+        var shouldClose = conn.State != System.Data.ConnectionState.Open;
+        if (shouldClose) await conn.OpenAsync();
+        try
+        {
+            var petColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            using (var cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = "PRAGMA table_info(Pets);";
+                using var reader = await cmd.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                {
+                    var name = reader["name"]?.ToString();
+                    if (!string.IsNullOrWhiteSpace(name)) petColumns.Add(name);
+                }
+            }
+
+            async Task ExecAsync(string sql)
+            {
+                using var c = conn.CreateCommand();
+                c.CommandText = sql;
+                await c.ExecuteNonQueryAsync();
+            }
+
+            if (!petColumns.Contains("EnergyLevel"))
+                await ExecAsync("ALTER TABLE Pets ADD COLUMN EnergyLevel TEXT NOT NULL DEFAULT 'Playful';");
+            if (!petColumns.Contains("Size"))
+                await ExecAsync("ALTER TABLE Pets ADD COLUMN Size TEXT NOT NULL DEFAULT 'Medium';");
+            if (!petColumns.Contains("Area"))
+                await ExecAsync("ALTER TABLE Pets ADD COLUMN Area TEXT NOT NULL DEFAULT 'Metro Manila';");
+            if (!petColumns.Contains("PlaydateBio"))
+                await ExecAsync("ALTER TABLE Pets ADD COLUMN PlaydateBio TEXT NOT NULL DEFAULT '';");
+            if (!petColumns.Contains("IsOpenForPlaydates"))
+                await ExecAsync("ALTER TABLE Pets ADD COLUMN IsOpenForPlaydates INTEGER NOT NULL DEFAULT 1;");
+
+            await ExecAsync("""
+                CREATE TABLE IF NOT EXISTS PlaydateSwipes (
+                    Id INTEGER NOT NULL CONSTRAINT PK_PlaydateSwipes PRIMARY KEY AUTOINCREMENT,
+                    FromPetId INTEGER NOT NULL,
+                    ToPetId INTEGER NOT NULL,
+                    IsLike INTEGER NOT NULL,
+                    CreatedAt TEXT NOT NULL,
+                    CONSTRAINT FK_PlaydateSwipes_Pets_FromPetId FOREIGN KEY (FromPetId) REFERENCES Pets (Id) ON DELETE CASCADE,
+                    CONSTRAINT FK_PlaydateSwipes_Pets_ToPetId FOREIGN KEY (ToPetId) REFERENCES Pets (Id) ON DELETE CASCADE
+                );
+                CREATE UNIQUE INDEX IF NOT EXISTS IX_PlaydateSwipes_FromPetId_ToPetId ON PlaydateSwipes (FromPetId, ToPetId);
+
+                CREATE TABLE IF NOT EXISTS ForumSubForums (
+                    Id INTEGER NOT NULL CONSTRAINT PK_ForumSubForums PRIMARY KEY AUTOINCREMENT,
+                    Slug TEXT NOT NULL,
+                    Name TEXT NOT NULL,
+                    Description TEXT NOT NULL DEFAULT '',
+                    Category TEXT NOT NULL DEFAULT 'Topic',
+                    IconEmoji TEXT NOT NULL DEFAULT '🐾'
+                );
+                CREATE UNIQUE INDEX IF NOT EXISTS IX_ForumSubForums_Slug ON ForumSubForums (Slug);
+
+                CREATE TABLE IF NOT EXISTS ForumMemberships (
+                    Id INTEGER NOT NULL CONSTRAINT PK_ForumMemberships PRIMARY KEY AUTOINCREMENT,
+                    SubForumId INTEGER NOT NULL,
+                    UserId TEXT NOT NULL,
+                    JoinedAt TEXT NOT NULL,
+                    CONSTRAINT FK_ForumMemberships_ForumSubForums_SubForumId FOREIGN KEY (SubForumId) REFERENCES ForumSubForums (Id) ON DELETE CASCADE,
+                    CONSTRAINT FK_ForumMemberships_Users_UserId FOREIGN KEY (UserId) REFERENCES Users (Id) ON DELETE CASCADE
+                );
+                CREATE UNIQUE INDEX IF NOT EXISTS IX_ForumMemberships_SubForumId_UserId ON ForumMemberships (SubForumId, UserId);
+
+                CREATE TABLE IF NOT EXISTS ForumPosts (
+                    Id INTEGER NOT NULL CONSTRAINT PK_ForumPosts PRIMARY KEY AUTOINCREMENT,
+                    SubForumId INTEGER NOT NULL,
+                    UserId TEXT NOT NULL,
+                    AuthorUsername TEXT NOT NULL DEFAULT '',
+                    Title TEXT NOT NULL,
+                    Body TEXT NOT NULL,
+                    ImageUrl TEXT NOT NULL DEFAULT '',
+                    Score INTEGER NOT NULL DEFAULT 0,
+                    CreatedAt TEXT NOT NULL,
+                    CONSTRAINT FK_ForumPosts_ForumSubForums_SubForumId FOREIGN KEY (SubForumId) REFERENCES ForumSubForums (Id) ON DELETE CASCADE,
+                    CONSTRAINT FK_ForumPosts_Users_UserId FOREIGN KEY (UserId) REFERENCES Users (Id) ON DELETE CASCADE
+                );
+
+                CREATE TABLE IF NOT EXISTS ForumComments (
+                    Id INTEGER NOT NULL CONSTRAINT PK_ForumComments PRIMARY KEY AUTOINCREMENT,
+                    PostId INTEGER NOT NULL,
+                    UserId TEXT NOT NULL,
+                    AuthorUsername TEXT NOT NULL DEFAULT '',
+                    Body TEXT NOT NULL,
+                    CreatedAt TEXT NOT NULL,
+                    CONSTRAINT FK_ForumComments_ForumPosts_PostId FOREIGN KEY (PostId) REFERENCES ForumPosts (Id) ON DELETE CASCADE,
+                    CONSTRAINT FK_ForumComments_Users_UserId FOREIGN KEY (UserId) REFERENCES Users (Id) ON DELETE CASCADE
+                );
+
+                CREATE TABLE IF NOT EXISTS ForumVotes (
+                    Id INTEGER NOT NULL CONSTRAINT PK_ForumVotes PRIMARY KEY AUTOINCREMENT,
+                    PostId INTEGER NOT NULL,
+                    UserId TEXT NOT NULL,
+                    Value INTEGER NOT NULL,
+                    UpdatedAt TEXT NOT NULL,
+                    CONSTRAINT FK_ForumVotes_ForumPosts_PostId FOREIGN KEY (PostId) REFERENCES ForumPosts (Id) ON DELETE CASCADE,
+                    CONSTRAINT FK_ForumVotes_Users_UserId FOREIGN KEY (UserId) REFERENCES Users (Id) ON DELETE CASCADE
+                );
+                CREATE UNIQUE INDEX IF NOT EXISTS IX_ForumVotes_PostId_UserId ON ForumVotes (PostId, UserId);
+                """);
+        }
+        finally
+        {
+            if (shouldClose) await conn.CloseAsync();
+        }
+    }
+
+    private static async Task SeedCommunityDataAsync(
+        PetKoYanDbContext db,
+        IPasswordHasher<UserAccount> passwordHasher)
+    {
+        // 1. Seed community furparent accounts & playdate-ready pets if not present
+        var communityUsers = new[]
+        {
+            ("community-bantay", "Kuya Marco", "bantay_qc", "bantay@petkoyan.local", "Bantay", "Dog", "Aspin", "2024-03-14", PetEnergyLevel.Playful, PetSize.Medium, "Quezon City", "Friendly rescued Aspin who loves fetch at QC Memorial Circle and sharing treats!"),
+            ("community-mochi", "Ate Bea", "mochi_makati", "mochi@petkoyan.local", "Mochi", "Cat", "Puspin", "2025-01-10", PetEnergyLevel.Chill, PetSize.Small, "Makati", "Calm indoor-harness Puspin who enjoys quiet stroller walks at Legazpi Park."),
+            ("community-cookie", "Jules", "cookie_bgc", "cookie@petkoyan.local", "Cookie", "Dog", "Shih Tzu", "2024-08-22", PetEnergyLevel.Playful, PetSize.Small, "BGC / Taguig", "Social fluffball looking for small-dog playdates around High Street every Saturday."),
+            ("community-choco", "Tricia", "choco_manila", "choco@petkoyan.local", "Choco", "Dog", "Golden Retriever", "2023-11-05", PetEnergyLevel.Zoomies, PetSize.Large, "Manila", "High-energy goofball who loves running with other big dogs and swimming!")
+        };
+
+        var seededPetIds = new List<long>();
+        foreach (var item in communityUsers)
+        {
+            var user = await db.Users.FirstOrDefaultAsync(u => u.Id == item.Item1);
+            if (user is null)
+            {
+                user = new UserAccount
+                {
+                    Id = item.Item1,
+                    OwnerName = item.Item2,
+                    Username = item.Item3,
+                    Email = item.Item4,
+                    Role = UserRole.User,
+                    PhotoUrl = "/assets/default-owner.svg",
+                    CreatedAt = DateTime.UtcNow.AddDays(-14),
+                    UpdatedAt = DateTime.UtcNow.AddDays(-14)
+                };
+                user.PasswordHash = passwordHasher.HashPassword(user, "CommunityDemo123!");
+                db.Users.Add(user);
+                await db.SaveChangesAsync();
+
+                var pet = new PetPassport
+                {
+                    UserId = user.Id,
+                    Name = item.Item5,
+                    AnimalType = item.Item6,
+                    Breed = item.Item7,
+                    Birthday = item.Item8,
+                    PetParent = user.OwnerName,
+                    PhotoUrl = "/assets/default-pet.svg",
+                    EnergyLevel = item.Item9,
+                    Size = item.Item10,
+                    Area = item.Item11,
+                    PlaydateBio = item.Item12,
+                    IsOpenForPlaydates = true,
+                    CreatedAt = DateTime.UtcNow.AddDays(-14)
+                };
+                db.Pets.Add(pet);
+                await db.SaveChangesAsync();
+                seededPetIds.Add(pet.Id);
+            }
+        }
+
+        // 2. Seed Sub-Forums (Reddit-Style Tambayan)
+        if (!await db.ForumSubForums.AnyAsync())
+        {
+            var subForums = new List<ForumSubForum>
+            {
+                new() { Slug = "aspin-lovers", Name = "Aspin Lovers", Description = "Celebrating smart, loyal, and resilient Filipino Aspins — adoption stories, training, and care tips.", Category = "Breed", IconEmoji = "🐶" },
+                new() { Slug = "puspin-care", Name = "Puspin Care", Description = "Everything for Puspin furparents: litter setups, indoor enrichment, and affordable vet care.", Category = "Breed", IconEmoji = "🐱" },
+                new() { Slug = "diet-and-nutrition", Name = "Diet & Nutrition", Description = "Kibble reviews, homemade boiled meals, allergy-safe treats, and hydration tips.", Category = "Topic", IconEmoji = "🥣" },
+                new() { Slug = "ask-for-advice", Name = "Ask for Advice", Description = "Questions on puppy vaccines, deworming schedules, grooming, or first-time furparent worries.", Category = "Topic", IconEmoji = "💬" },
+                new() { Slug = "metro-manila-meetups", Name = "Local Areas & Meetups", Description = "Organize park playdates around QC, Manila, Makati, BGC, Pasig, and nearby campuses.", Category = "Local Area", IconEmoji = "📍" },
+                new() { Slug = "cute-stories", Name = "Cute Stories", Description = "Share funny zoomies, wholesome milestones, and adorable pet moments!", Category = "Topic", IconEmoji = "✨" }
+            };
+            db.ForumSubForums.AddRange(subForums);
+            await db.SaveChangesAsync();
+
+            var bySlug = subForums.ToDictionary(s => s.Slug, s => s.Id);
+
+            var starterPosts = new List<ForumPost>
+            {
+                new()
+                {
+                    SubForumId = bySlug["aspin-lovers"],
+                    UserId = "community-bantay",
+                    AuthorUsername = "bantay_qc",
+                    Title = "How I socialized my rescued Aspin in 3 weeks (QC Circle tips!)",
+                    Body = "When we first adopted Bantay, he was shy around leashed dogs. Starting with short 10-minute morning walks near QC Memorial Circle and rewarding calm eye contact with boiled chicken worked wonders. Now he has 3 regular playdate buddies!",
+                    Score = 24,
+                    CreatedAt = DateTime.UtcNow.AddHours(-30)
+                },
+                new()
+                {
+                    SubForumId = bySlug["puspin-care"],
+                    UserId = "community-mochi",
+                    AuthorUsername = "mochi_makati",
+                    Title = "Best dust-free tofu litter brands that actually control odor in a small condo?",
+                    Body = "Sharing our experience after testing 4 brands for Mochi: unscented fine-grain tofu litter + scooping twice a day keeps our studio smelling completely fresh. Drop your favorite budget-friendly brands below!",
+                    Score = 19,
+                    CreatedAt = DateTime.UtcNow.AddHours(-18)
+                },
+                new()
+                {
+                    SubForumId = bySlug["diet-and-nutrition"],
+                    UserId = "community-cookie",
+                    AuthorUsername = "cookie_bgc",
+                    Title = "PSA: Easy DIY kalabasa + malunggay topper for picky eaters",
+                    Body = "Steamed mashed squash (kalabasa) with a tiny pinch of malunggay leaves mixed into kibble helped Cookie's digestion and coat shine. Always check with your vet first if your pet has sensitive tummies!",
+                    Score = 31,
+                    CreatedAt = DateTime.UtcNow.AddHours(-12)
+                },
+                new()
+                {
+                    SubForumId = bySlug["ask-for-advice"],
+                    UserId = "community-choco",
+                    AuthorUsername = "choco_manila",
+                    Title = "Puppy 5-in-1 booster schedule — 2 weeks or 3 weeks apart?",
+                    Body = "Our vet scheduled Choco's puppy series every 3 weeks until 16 weeks old, then annual boosters after that. Sharing this tip: keep your vaccine stickers scanned in PetKo'Yan! so you never forget the lot number or vet name.",
+                    Score = 15,
+                    CreatedAt = DateTime.UtcNow.AddHours(-6)
+                },
+                new()
+                {
+                    SubForumId = bySlug["metro-manila-meetups"],
+                    UserId = "community-cookie",
+                    AuthorUsername = "cookie_bgc",
+                    Title = "Saturday 4 PM Small-Dog Playdate at BGC High Street Park!",
+                    Body = "Anyone around BGC/Makati this Saturday afternoon? Bringing extra water bowls and poop bags. Swipe right on Cookie in Playdate Matcher or comment below if you're joining!",
+                    Score = 12,
+                    CreatedAt = DateTime.UtcNow.AddHours(-3)
+                }
+            };
+
+            db.ForumPosts.AddRange(starterPosts);
+            await db.SaveChangesAsync();
+
+            db.ForumComments.AddRange(
+                new ForumComment
+                {
+                    PostId = starterPosts[0].Id,
+                    UserId = "community-choco",
+                    AuthorUsername = "choco_manila",
+                    Body = "Boiled chicken treats are magic! Choco would love to meet Bantay at QC Circle sometime.",
+                    CreatedAt = DateTime.UtcNow.AddHours(-22)
+                },
+                new ForumComment
+                {
+                    PostId = starterPosts[2].Id,
+                    UserId = "community-bantay",
+                    AuthorUsername = "bantay_qc",
+                    Body = "Tried kalabasa topper this morning and Bantay finished his bowl in 30 seconds. Super helpful tip!",
+                    CreatedAt = DateTime.UtcNow.AddHours(-8)
+                },
+                new ForumComment
+                {
+                    PostId = starterPosts[3].Id,
+                    UserId = "community-mochi",
+                    AuthorUsername = "mochi_makati",
+                    Body = "Yes! Saving the PDF Health Record before boarding or grooming appointments saved us so much time.",
+                    CreatedAt = DateTime.UtcNow.AddHours(-2)
+                });
+            await db.SaveChangesAsync();
         }
     }
 

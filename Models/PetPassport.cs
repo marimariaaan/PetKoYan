@@ -38,6 +38,19 @@ public class PetPassport
     [MaxLength(500)]
     public string PhotoUrl { get; set; } = "/assets/upload-placeholder.png";
 
+    // Playdate Matcher fields
+    public PetEnergyLevel EnergyLevel { get; set; } = PetEnergyLevel.Playful;
+
+    public PetSize Size { get; set; } = PetSize.Medium;
+
+    [MaxLength(120)]
+    public string Area { get; set; } = "Metro Manila";
+
+    [MaxLength(300)]
+    public string PlaydateBio { get; set; } = string.Empty;
+
+    public bool IsOpenForPlaydates { get; set; } = true;
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public UserAccount? User { get; set; }

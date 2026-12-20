@@ -1,0 +1,104 @@
+@model ForumThreadViewModel
+@{
+    Layout = "_AppShellLayout";
+    ViewData["Title"] = Model.Thread.Post.Title;
+    var post = Model.Thread.Post;
+}
+
+<section class="forum-page">
+    <form id="forum-antiforgery-form" class="hidden">@Html.AntiForgeryToken()</form>
+
+    <div class="forum-thread-back">
+        <a asp-controller="Forum" asp-action="Index" asp-route-sub="@Model.Thread.SubForumSlug" class="vax-tool-pill">
+            ← Back to @Model.Thread.SubForumEmoji p/@Model.Thread.SubForumSlug
+        </a>
+    </div>
+
+    <article class="paper-card forum-post-card forum-thread-main">
+        <div class="forum-vote-col" data-vote-box="@post.Id">
+            <button type="button"
+                    class="forum-vote-btn up @(Model.Thread.CurrentUserVote == 1 ? "active" : "")"
+                    data-vote-post="@post.Id"
+                    data-vote-val="1"
+                    aria-label="Upvote">
+                @await Html.PartialAsync("_Icon", ("up", 20))
+            </button>
+            <span class="forum-vote-score" data-vote-score="@post.Id">@post.Score</span>
+            <button type="button"
+                    class="forum-vote-btn down @(Model.Thread.CurrentUserVote == -1 ? "active" : "")"
+                    data-vote-post="@post.Id"
+                    data-vote-val="-1"
+                    aria-label="Downvote">
+                @await Html.PartialAsync("_Icon", ("down", 20))
+            </button>
+        </div>
+
+        <div class="forum-post-body">
+            <div class="forum-post-meta">
+                <span class="forum-sub-badge">@Model.Thread.SubForumEmoji p/@Model.Thread.SubForumSlug</span>
+                <span>Posted by <strong>@($"@{post.AuthorUsername}")</strong> · @post.CreatedAt.ToLocalTime().ToString("MMM dd, yyyy h:mm tt")</span>
+            </div>
+
+            <h1>@post.Title</h1>
+            <p class="forum-thread-content">@post.Body</p>
+
+            @if (!string.IsNullOrWhiteSpace(post.ImageUrl))
+            {
+                <div class="forum-thread-image">
+                    <img src="@post.ImageUrl" alt="@post.Title" />
+                </div>
+            }
+
+            @if (Model.IsAdmin || post.UserId == Model.CurrentUserId)
+            {
+                <div class="forum-post-footer">
+                    <form asp-controller="Forum" asp-action="DeletePost" method="post" class="inline-form">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="postId" value="@post.Id" />
+                        <button type="submit" class="sticker-remove-link">Delete thread</button>
+                    </form>
+                </div>
+            }
+        </div>
+    </article>
+
+    <section class="paper-card forum-comments-section">
+        <h3>Replies (@post.Comments.Count)</h3>
+
+        <form asp-controller="Forum" asp-action="AddComment" method="post" class="forum-reply-form">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="postId" value="@post.Id" />
+            <textarea name="body" rows="3" placeholder="Share a helpful tip, vet recommendation, or friendly reply..." maxlength="1500" required></textarea>
+            <button type="submit" class="button single-save-btn">Post Reply</button>
+        </form>
+
+        @if (post.Comments.Count == 0)
+        {
+            <p class="mvc-empty-note">No replies yet — be the first to chime in!</p>
+        }
+        else
+        {
+            <div class="forum-comment-list">
+                @foreach (var c in post.Comments)
+                {
+                    <div class="forum-comment-item">
+                        <div class="forum-comment-header">
+                            <strong>@($"@{c.AuthorUsername}")</strong>
+                            <small>@c.CreatedAt.ToLocalTime().ToString("MMM dd, h:mm tt")</small>
+                            @if (Model.IsAdmin || c.UserId == Model.CurrentUserId)
+                            {
+                                <form asp-controller="Forum" asp-action="DeleteComment" method="post" class="inline-form" style="margin-left:auto;">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="commentId" value="@c.Id" />
+                                    <input type="hidden" name="postId" value="@post.Id" />
+                                    <button type="submit" class="sticker-remove-link">Delete</button>
+                                </form>
+                            }
+                        </div>
+                        <p>@c.Body</p>
+                    </div>
+                }
+            </div>
+        }
+    </section>
+</section>

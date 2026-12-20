@@ -65,6 +65,8 @@ builder.Services.AddScoped<IPetPassportService, PetPassportService>();
 builder.Services.AddScoped<ISupplyService, SupplyService>();
 builder.Services.AddScoped<IPlaceDirectoryService, PlaceDirectoryService>();
 builder.Services.AddScoped<ISearchService, SearchService>();
+builder.Services.AddScoped<IPlaydateService, PlaydateService>();
+builder.Services.AddScoped<IForumService, ForumService>();
 
 // Typed HttpClient for OpenStreetMap Nominatim address-to-coordinates lookup
 builder.Services.AddHttpClient<IGeocodingService, GeocodingService>(client =>

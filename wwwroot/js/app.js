@@ -1165,4 +1165,188 @@
             if (intervalSelect) intervalSelect.value = "custom";
         }
     });
+
+    // ------------------------------------------------------------------------
+    // 11. Playdate Matcher — Swipeable Discovery Card Deck (Drag + Buttons)
+    // ------------------------------------------------------------------------
+    const deckStage = document.getElementById("playdate-deck-stage");
+    const cardStack = document.getElementById("playdate-card-stack");
+    const passBtn = document.getElementById("playdate-pass-btn");
+    const likeBtn = document.getElementById("playdate-like-btn");
+    const swipeControls = document.getElementById("playdate-swipe-controls");
+    const deckDoneCard = document.getElementById("playdate-deck-done");
+    const matchBanner = document.getElementById("playdate-match-banner");
+    const matchTitle = document.getElementById("playdate-match-title");
+    const matchDetail = document.getElementById("playdate-match-detail");
+    const matchesCountEl = document.getElementById("playdate-matches-count");
+
+    if (deckStage && cardStack) {
+        const fromPetId = deckStage.getAttribute("data-from-pet-id") || "";
+        const petIndex = deckStage.getAttribute("data-pet-index") || "0";
+        const tokenInput = document.querySelector('#playdate-antiforgery-form input[name="__RequestVerificationToken"]');
+        let swipeBusy = false;
+
+        function getTopCard() {
+            const cards = cardStack.querySelectorAll("[data-swipe-card]");
+            return cards.length > 0 ? cards[cards.length - 1] : null;
+        }
+
+        function checkEmptyDeck() {
+            if (!getTopCard()) {
+                cardStack.classList.add("hidden");
+                if (swipeControls) swipeControls.classList.add("hidden");
+                if (deckDoneCard) deckDoneCard.classList.remove("hidden");
+            }
+        }
+
+        async function commitSwipe(card, isLike) {
+            if (!card || swipeBusy) return;
+            swipeBusy = true;
+
+            const toPetId = card.getAttribute("data-to-pet-id") || "";
+            card.style.transition = "transform 0.28s ease, opacity 0.28s ease";
+            card.style.transform = `translate(${isLike ? 420 : -420}px, 24px) rotate(${isLike ? 18 : -18}deg)`;
+            card.style.opacity = "0";
+
+            try {
+                const fd = new FormData();
+                if (tokenInput) fd.append("__RequestVerificationToken", tokenInput.value);
+                fd.append("fromPetId", fromPetId);
+                fd.append("toPetId", toPetId);
+                fd.append("isLike", isLike ? "true" : "false");
+                fd.append("petIndex", petIndex);
+
+                const resp = await fetch("/Playdate/Swipe", {
+                    method: "POST",
+                    headers: { "X-Requested-With": "XMLHttpRequest" },
+                    body: fd
+                });
+
+                if (resp.ok) {
+                    const data = await resp.json();
+                    if (data && data.isMutualMatch && matchBanner && matchTitle && matchDetail) {
+                        matchTitle.textContent = `It’s a Playdate Match with ${data.matchedPetName}!`;
+                        matchDetail.textContent = `Connected with @${data.matchedOwnerUsername} in ${data.matchedArea || "your area"} — plan a park meetup!`;
+                        matchBanner.classList.remove("hidden");
+                        if (matchesCountEl) {
+                            const cur = parseInt(matchesCountEl.textContent || "0", 10) || 0;
+                            matchesCountEl.textContent = String(cur + 1);
+                        }
+                    }
+                }
+            } catch {
+                // Keep UI smooth even if offline
+            }
+
+            setTimeout(() => {
+                card.remove();
+                swipeBusy = false;
+                checkEmptyDeck();
+                bindTopCardDrag();
+            }, 260);
+        }
+
+        function bindTopCardDrag() {
+            const card = getTopCard();
+            if (!card || card.dataset.dragBound) return;
+            card.dataset.dragBound = "1";
+
+            let dragging = false;
+            let startX = 0;
+            let dx = 0;
+            const likeStamp = card.querySelector(".stamp-like");
+            const passStamp = card.querySelector(".stamp-pass");
+
+            card.addEventListener("pointerdown", (e) => {
+                if (swipeBusy) return;
+                dragging = true;
+                startX = e.clientX;
+                dx = 0;
+                card.style.transition = "none";
+                card.setPointerCapture(e.pointerId);
+            });
+
+            card.addEventListener("pointermove", (e) => {
+                if (!dragging) return;
+                dx = e.clientX - startX;
+                const rot = Math.max(-18, Math.min(18, dx / 18));
+                card.style.transform = `translateX(${dx}px) rotate(${rot}deg)`;
+                const ratio = Math.min(1, Math.abs(dx) / 90);
+                if (likeStamp) likeStamp.style.opacity = dx > 12 ? String(ratio) : "0";
+                if (passStamp) passStamp.style.opacity = dx < -12 ? String(ratio) : "0";
+            });
+
+            const finishDrag = () => {
+                if (!dragging) return;
+                dragging = false;
+                if (dx > 95) {
+                    commitSwipe(card, true);
+                } else if (dx < -95) {
+                    commitSwipe(card, false);
+                } else {
+                    card.style.transition = "transform 0.2s ease";
+                    card.style.transform = "";
+                    if (likeStamp) likeStamp.style.opacity = "0";
+                    if (passStamp) passStamp.style.opacity = "0";
+                }
+            };
+
+            card.addEventListener("pointerup", finishDrag);
+            card.addEventListener("pointercancel", finishDrag);
+        }
+
+        if (passBtn) passBtn.addEventListener("click", () => commitSwipe(getTopCard(), false));
+        if (likeBtn) likeBtn.addEventListener("click", () => commitSwipe(getTopCard(), true));
+        bindTopCardDrag();
+    }
+
+    // ------------------------------------------------------------------------
+    // 12. The Furparent Forum (Tambayan) — Composer Toggle & Live AJAX Voting
+    // ------------------------------------------------------------------------
+    const composerPanel = document.getElementById("forum-composer-panel");
+    document.addEventListener("click", async (e) => {
+        const compToggle = e.target.closest("[data-toggle-composer]");
+        if (compToggle && composerPanel) {
+            e.preventDefault();
+            const willOpen = composerPanel.classList.contains("hidden");
+            composerPanel.classList.toggle("hidden", !willOpen);
+            return;
+        }
+
+        const voteBtn = e.target.closest("[data-vote-post]");
+        if (voteBtn) {
+            e.preventDefault();
+            const postId = voteBtn.getAttribute("data-vote-post");
+            const val = voteBtn.getAttribute("data-vote-val");
+            const tokenInput = document.querySelector('#forum-antiforgery-form input[name="__RequestVerificationToken"]');
+            if (!postId || !val) return;
+
+            voteBtn.disabled = true;
+            try {
+                const fd = new FormData();
+                if (tokenInput) fd.append("__RequestVerificationToken", tokenInput.value);
+                fd.append("postId", postId);
+                fd.append("value", val);
+
+                const resp = await fetch("/Forum/Vote", {
+                    method: "POST",
+                    headers: { "X-Requested-With": "XMLHttpRequest" },
+                    body: fd
+                });
+
+                if (resp.ok) {
+                    const data = await resp.json();
+                    const scoreEl = document.querySelector(`[data-vote-score="${postId}"]`);
+                    const box = document.querySelector(`[data-vote-box="${postId}"]`);
+                    if (scoreEl) scoreEl.textContent = String(data.score);
+                    if (box) {
+                        box.querySelector(".forum-vote-btn.up")?.classList.toggle("active", data.userVote === 1);
+                        box.querySelector(".forum-vote-btn.down")?.classList.toggle("active", data.userVote === -1);
+                    }
+                }
+            } finally {
+                voteBtn.disabled = false;
+            }
+        }
+    });
 })();

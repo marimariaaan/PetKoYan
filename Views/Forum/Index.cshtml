@@ -1,0 +1,208 @@
+@model ForumIndexViewModel
+@{
+    Layout = "_AppShellLayout";
+    ViewData["Title"] = "Furparent Forum (Tambayan)";
+    var activeSub = Model.ActiveSubForum;
+}
+
+<section class="forum-page">
+    <div class="page-heading forum-heading">
+        <div>
+            <span class="kicker">reddit-style furparent tambayan</span>
+            <h1>@(activeSub is not null ? $"{activeSub.SubForum.IconEmoji} p/{activeSub.SubForum.Slug}" : "The Furparent Forum")</h1>
+            @if (activeSub is not null)
+            {
+                <p class="forum-sub-desc">@activeSub.SubForum.Description</p>
+            }
+        </div>
+
+        <button type="button" class="button health-add-btn" data-toggle-composer aria-expanded="false">
+            @await Html.PartialAsync("_Icon", ("plus", 16))
+            <span>New Thread</span>
+        </button>
+    </div>
+
+    @* Collapsible New Thread Composer *@
+    <section class="paper-card forum-composer hidden" id="forum-composer-panel">
+        <h3>Start a New Tambayan Thread</h3>
+        <form asp-controller="Forum" asp-action="CreatePost" method="post" enctype="multipart/form-data" class="single-record-edit-form">
+            @Html.AntiForgeryToken()
+            <div class="single-edit-grid">
+                <label class="single-edit-field">
+                    <span>Sub-Forum *</span>
+                    <select name="subForumId" required>
+                        @foreach (var sf in Model.SubForums)
+                        {
+                            var isSelected = activeSub is not null && activeSub.SubForum.Id == sf.SubForum.Id;
+                            <option value="@sf.SubForum.Id" selected="@isSelected">
+                                @sf.SubForum.IconEmoji p/@sf.SubForum.Slug — @sf.SubForum.Name
+                            </option>
+                        }
+                    </select>
+                </label>
+
+                <label class="single-edit-field">
+                    <span>Attach Photo (optional)</span>
+                    <input type="file" name="photo" accept="image/*" />
+                </label>
+
+                <label class="single-edit-field single-edit-full">
+                    <span>Title *</span>
+                    <input name="title" placeholder="Ask a question, share a diet tip, or post a cute story..." maxlength="180" required />
+                </label>
+
+                <label class="single-edit-field single-edit-full">
+                    <span>Post Body *</span>
+                    <textarea name="body" rows="4" placeholder="Write your helpful tip, recommendation, or question here..." maxlength="4000" required></textarea>
+                </label>
+            </div>
+
+            <div class="single-edit-actions">
+                <button type="submit" class="button single-save-btn">Post to Tambayan</button>
+                <button type="button" class="text-button" data-toggle-composer>Cancel</button>
+            </div>
+        </form>
+    </section>
+
+    <div class="forum-layout">
+        @* Left: Sub-Forums Community Directory *@
+        <aside class="paper-card forum-sidebar">
+            <div class="forum-sidebar-title">
+                <strong>Communities</strong>
+                <a asp-controller="Forum" asp-action="Index" asp-route-sub="all"
+                   class="text-button @(Model.ActiveSlug == "all" && !Model.JoinedOnly ? "active" : "")">All</a>
+            </div>
+
+            <a asp-controller="Forum" asp-action="Index" asp-route-sub="all" asp-route-joined="true"
+               class="forum-sub-link @(Model.JoinedOnly ? "active" : "")">
+                <span>⭐ My Joined Feed</span>
+            </a>
+
+            <div class="forum-sub-list">
+                @foreach (var sf in Model.SubForums)
+                {
+                    var isCurrent = Model.ActiveSlug.Equals(sf.SubForum.Slug, StringComparison.OrdinalIgnoreCase);
+                    <div class="forum-sub-item @(isCurrent ? "active" : "")">
+                        <a asp-controller="Forum"
+                           asp-action="Index"
+                           asp-route-sub="@sf.SubForum.Slug"
+                           asp-route-sort="@Model.Sort"
+                           class="forum-sub-main">
+                            <span class="forum-sub-emoji">@sf.SubForum.IconEmoji</span>
+                            <div>
+                                <strong>@sf.SubForum.Name</strong>
+                                <small>@sf.PostCount post@(sf.PostCount == 1 ? "" : "s") · @sf.MemberCount joined</small>
+                            </div>
+                        </a>
+                        <form asp-controller="Forum" asp-action="ToggleJoin" method="post" class="inline-form">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="subForumId" value="@sf.SubForum.Id" />
+                            <input type="hidden" name="returnSub" value="@Model.ActiveSlug" />
+                            <button type="submit" class="forum-join-btn @(sf.IsJoined ? "joined" : "")">
+                                @(sf.IsJoined ? "Joined" : "Join")
+                            </button>
+                        </form>
+                    </div>
+                }
+            </div>
+        </aside>
+
+        @* Right: Main Reddit-Style Feed *@
+        <div class="forum-feed-col">
+            <form id="forum-antiforgery-form" class="hidden">@Html.AntiForgeryToken()</form>
+
+            <div class="paper-card forum-toolbar">
+                <div class="forum-sort-pills">
+                    <a asp-controller="Forum" asp-action="Index" asp-route-sub="@Model.ActiveSlug" asp-route-joined="@Model.JoinedOnly" asp-route-sort="hot" asp-route-q="@Model.SearchQuery"
+                       class="health-filter-pill @(Model.Sort == "hot" ? "active" : "")">🔥 Hot</a>
+                    <a asp-controller="Forum" asp-action="Index" asp-route-sub="@Model.ActiveSlug" asp-route-joined="@Model.JoinedOnly" asp-route-sort="top" asp-route-q="@Model.SearchQuery"
+                       class="health-filter-pill @(Model.Sort == "top" ? "active" : "")">🏆 Top Voted</a>
+                    <a asp-controller="Forum" asp-action="Index" asp-route-sub="@Model.ActiveSlug" asp-route-joined="@Model.JoinedOnly" asp-route-sort="new" asp-route-q="@Model.SearchQuery"
+                       class="health-filter-pill @(Model.Sort == "new" ? "active" : "")">🆕 New</a>
+                </div>
+
+                <form asp-controller="Forum" asp-action="Index" method="get" class="forum-search-form">
+                    <input type="hidden" name="sub" value="@Model.ActiveSlug" />
+                    <input type="hidden" name="joined" value="@Model.JoinedOnly" />
+                    <input type="hidden" name="sort" value="@Model.Sort" />
+                    <input type="search" name="q" value="@Model.SearchQuery" placeholder="Search threads..." aria-label="Search Tambayan threads" />
+                    <button type="submit" class="button health-pdf-btn">Search</button>
+                </form>
+            </div>
+
+            @if (Model.Posts.Count == 0)
+            {
+                <div class="paper-card playdate-empty-card">
+                    <h3>No threads here yet</h3>
+                    <p>@(Model.JoinedOnly ? "Join some sub-forums on the left, or start the first discussion!" : "Be the first furparent to share a tip, question, or story!")</p>
+                </div>
+            }
+            else
+            {
+                <div class="forum-post-list">
+                    @foreach (var item in Model.Posts)
+                    {
+                        var post = item.Post;
+                        <article class="paper-card forum-post-card" data-forum-post-id="@post.Id">
+                            <div class="forum-vote-col" data-vote-box="@post.Id">
+                                <button type="button"
+                                        class="forum-vote-btn up @(item.CurrentUserVote == 1 ? "active" : "")"
+                                        data-vote-post="@post.Id"
+                                        data-vote-val="1"
+                                        aria-label="Upvote">
+                                    @await Html.PartialAsync("_Icon", ("up", 18))
+                                </button>
+                                <span class="forum-vote-score" data-vote-score="@post.Id">@post.Score</span>
+                                <button type="button"
+                                        class="forum-vote-btn down @(item.CurrentUserVote == -1 ? "active" : "")"
+                                        data-vote-post="@post.Id"
+                                        data-vote-val="-1"
+                                        aria-label="Downvote">
+                                    @await Html.PartialAsync("_Icon", ("down", 18))
+                                </button>
+                            </div>
+
+                            <div class="forum-post-body">
+                                <div class="forum-post-meta">
+                                    <a asp-controller="Forum" asp-action="Index" asp-route-sub="@item.SubForumSlug" class="forum-sub-badge">
+                                        @item.SubForumEmoji p/@item.SubForumSlug
+                                    </a>
+                                    <span>Posted by <strong>@($"@{post.AuthorUsername}")</strong> · @post.CreatedAt.ToLocalTime().ToString("MMM dd, h:mm tt")</span>
+                                </div>
+
+                                <a asp-controller="Forum" asp-action="Thread" asp-route-id="@post.Id" class="forum-post-title-link">
+                                    <h2>@post.Title</h2>
+                                </a>
+
+                                <p class="forum-post-excerpt">@post.Body</p>
+
+                                @if (!string.IsNullOrWhiteSpace(post.ImageUrl))
+                                {
+                                    <a asp-controller="Forum" asp-action="Thread" asp-route-id="@post.Id" class="forum-post-thumb">
+                                        <img src="@post.ImageUrl" alt="@post.Title" />
+                                    </a>
+                                }
+
+                                <div class="forum-post-footer">
+                                    <a asp-controller="Forum" asp-action="Thread" asp-route-id="@post.Id" class="vax-tool-pill">
+                                        @await Html.PartialAsync("_Icon", ("forum", 14))
+                                        <span>@item.CommentCount comment@(item.CommentCount == 1 ? "" : "s")</span>
+                                    </a>
+
+                                    @if (Model.IsAdmin || post.UserId == Model.CurrentUserId)
+                                    {
+                                        <form asp-controller="Forum" asp-action="DeletePost" method="post" class="inline-form">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="postId" value="@post.Id" />
+                                            <button type="submit" class="sticker-remove-link">Delete</button>
+                                        </form>
+                                    }
+                                </div>
+                            </div>
+                        </article>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</section>

@@ -33,6 +33,11 @@
                         @await Html.PartialAsync("_Icon", ("location", 20))
                         <span>Map Manager</span>
                     </a>
+                    <a asp-controller="Forum" asp-action="Index"
+                       class="button @(activeNav == "forum" ? "active" : "")">
+                        @await Html.PartialAsync("_Icon", ("forum", 20))
+                        <span>Tambayan</span>
+                    </a>
                 }
                 else
                 {
@@ -55,6 +60,16 @@
                        class="button @(activeNav == "directory" ? "active" : "")">
                         @await Html.PartialAsync("_Icon", ("location", 20))
                         <span>Map</span>
+                    </a>
+                    <a asp-controller="Playdate" asp-action="Index"
+                       class="button @(activeNav == "playdate" ? "active" : "")">
+                        @await Html.PartialAsync("_Icon", ("sparkle", 20))
+                        <span>Playdates</span>
+                    </a>
+                    <a asp-controller="Forum" asp-action="Index"
+                       class="button @(activeNav == "forum" ? "active" : "")">
+                        @await Html.PartialAsync("_Icon", ("forum", 20))
+                        <span>Tambayan</span>
                     </a>
                     <a asp-controller="Account" asp-action="Index"
                        class="button @(activeNav == "account" ? "active" : "")">

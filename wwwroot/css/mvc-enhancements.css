@@ -1790,6 +1790,729 @@ body {
     font-size: 13px;
 }
 
+/* ==========================================================================
+   Playdate Matcher (Swipe Deck, Filters, Matches & Profile)
+   ========================================================================== */
+.playdate-page,
+.forum-page {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.playdate-heading,
+.forum-heading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+
+.playdate-header-controls {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+}
+
+.playdate-pet-switcher {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    font: 800 13px Quicksand, sans-serif;
+    color: var(--terracotta);
+}
+
+.playdate-tabs {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding: 4px;
+    border-radius: 14px;
+    background: #f6ebd1;
+    border: 2px solid var(--line);
+}
+
+.playdate-tab {
+    padding: 8px 14px;
+    border-radius: 10px;
+    text-decoration: none;
+    color: var(--dark-chocolate);
+    font: 800 13.5px Quicksand, sans-serif;
+}
+
+.playdate-tab.active {
+    background: var(--terracotta);
+    color: #fff;
+    box-shadow: 0 2px 0 var(--dark-chocolate);
+}
+
+.playdate-match-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding: 14px 18px;
+    border-radius: 16px;
+    border: 3px solid var(--sage);
+    background: #eef8f1;
+    box-shadow: 5px 6px 0 var(--dark-chocolate);
+}
+
+.playdate-match-banner.hidden,
+.playdate-empty-card.hidden,
+.playdate-card-stack.hidden,
+.playdate-swipe-controls.hidden,
+.forum-composer.hidden {
+    display: none !important;
+}
+
+.playdate-match-banner strong {
+    font-size: 16px;
+    color: #215737;
+}
+
+.playdate-match-banner p {
+    margin: 3px 0 0;
+    font-size: 13.5px;
+}
+
+.playdate-filter-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+    gap: 10px;
+    align-items: end;
+}
+
+.playdate-filter-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.playdate-deck-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+}
+
+.playdate-card-stack {
+    position: relative;
+    width: min(440px, 100%);
+    min-height: 500px;
+}
+
+.playdate-swipe-card {
+    position: absolute;
+    inset: 0;
+    background: var(--paper);
+    border: 4px solid var(--yellow);
+    border-radius: 22px;
+    box-shadow: 8px 10px 0 var(--dark-chocolate);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+}
+
+.playdate-swipe-card:active {
+    cursor: grabbing;
+}
+
+.swipe-stamp {
+    position: absolute;
+    top: 20px;
+    z-index: 5;
+    padding: 6px 14px;
+    border-radius: 10px;
+    font: 900 18px Quicksand, sans-serif;
+    letter-spacing: 0.08em;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.swipe-stamp.stamp-like {
+    left: 18px;
+    color: #1f6b3b;
+    border: 3px solid #1f6b3b;
+    background: rgba(236, 252, 240, 0.92);
+    transform: rotate(-10deg);
+}
+
+.swipe-stamp.stamp-pass {
+    right: 18px;
+    color: var(--coral);
+    border: 3px solid var(--coral);
+    background: rgba(255, 240, 238, 0.92);
+    transform: rotate(10deg);
+}
+
+.playdate-card-photo {
+    position: relative;
+    height: 250px;
+    background: #f8eed9;
+    border-bottom: 3px solid var(--yellow);
+}
+
+.playdate-card-photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.playdate-compat-badge {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: var(--dark-chocolate);
+    color: #fff;
+    font: 800 12.5px Quicksand, sans-serif;
+}
+
+.playdate-card-body {
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.playdate-card-title {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.playdate-card-title h2 {
+    margin: 0;
+    font-size: 24px;
+    color: var(--dark-chocolate);
+}
+
+.playdate-owner-tag {
+    font: 800 13px Quicksand, sans-serif;
+    color: var(--terracotta);
+}
+
+.playdate-breed-line {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink);
+    opacity: 0.85;
+}
+
+.playdate-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.playdate-tag {
+    padding: 4px 10px;
+    border-radius: 999px;
+    font: 800 12.5px Quicksand, sans-serif;
+    border: 1.5px solid var(--line);
+    background: #fff9ea;
+    color: var(--dark-chocolate);
+}
+
+.playdate-tag.match-reason {
+    background: #ebf7ee;
+    border-color: var(--sage);
+    color: #245b39;
+}
+
+.playdate-bio {
+    margin: 2px 0 0;
+    font-size: 13.5px;
+    line-height: 1.45;
+}
+
+.playdate-swipe-controls {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.playdate-action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 24px;
+    border-radius: 999px;
+    border: 3px solid var(--dark-chocolate);
+    font: 800 15px Quicksand, sans-serif;
+    cursor: pointer;
+    box-shadow: 0 4px 0 var(--dark-chocolate);
+    transition: transform 0.14s ease;
+}
+
+.playdate-action-btn:hover {
+    transform: translateY(-2px);
+}
+
+.playdate-action-btn.pass-btn {
+    background: #fff;
+    color: var(--coral);
+}
+
+.playdate-action-btn.like-btn {
+    background: var(--sage);
+    color: #fff;
+}
+
+.playdate-empty-card {
+    text-align: center;
+    padding: 28px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+}
+
+.playdate-done-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+.playdate-matches-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+    gap: 16px;
+}
+
+.playdate-match-card {
+    display: grid;
+    grid-template-columns: 92px 1fr;
+    gap: 14px;
+    align-items: start;
+}
+
+.playdate-match-card img {
+    width: 92px;
+    height: 92px;
+    border-radius: 14px;
+    object-fit: cover;
+    border: 2px solid var(--yellow);
+    background: #fff8e8;
+}
+
+.playdate-match-info h3 {
+    margin: 0 0 4px;
+    font-size: 18px;
+}
+
+.playdate-match-info h3 small {
+    font-size: 13px;
+    color: var(--terracotta);
+    font-weight: 800;
+}
+
+.playdate-match-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+}
+
+.playdate-toggle-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font: 800 13.5px Quicksand, sans-serif;
+    cursor: pointer;
+}
+
+/* ==========================================================================
+   The Furparent Forum (Reddit-Style Tambayan)
+   ========================================================================== */
+.forum-sub-desc {
+    margin: 4px 0 0;
+    font-size: 14px;
+    color: var(--ink);
+    opacity: 0.85;
+}
+
+.forum-composer textarea,
+.forum-reply-form textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 2px solid var(--line);
+    background: #fff;
+    font: 600 14px Quicksand, sans-serif;
+    color: var(--ink);
+    resize: vertical;
+}
+
+.forum-layout {
+    display: grid;
+    grid-template-columns: 270px minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+}
+
+.forum-sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.forum-sidebar-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 15px;
+    color: var(--dark-chocolate);
+}
+
+.forum-sub-link {
+    display: block;
+    padding: 9px 12px;
+    border-radius: 10px;
+    border: 1.5px solid var(--line);
+    background: #fff9ea;
+    color: var(--dark-chocolate);
+    text-decoration: none;
+    font: 800 13.5px Quicksand, sans-serif;
+}
+
+.forum-sub-link.active {
+    background: var(--dark-chocolate);
+    border-color: var(--dark-chocolate);
+    color: #fff;
+}
+
+.forum-sub-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.forum-sub-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    border: 1.5px solid var(--line);
+    background: #fff;
+}
+
+.forum-sub-item.active {
+    border-color: var(--terracotta);
+    background: #fff6e8;
+}
+
+.forum-sub-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-decoration: none;
+    color: var(--ink);
+}
+
+.forum-sub-emoji {
+    font-size: 20px;
+    line-height: 1;
+}
+
+.forum-sub-main strong {
+    display: block;
+    font-size: 13.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.forum-sub-main small {
+    font-size: 12px;
+    opacity: 0.78;
+}
+
+.forum-join-btn {
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1.5px solid var(--terracotta);
+    background: #fff;
+    color: var(--terracotta);
+    font: 800 12px Quicksand, sans-serif;
+    cursor: pointer;
+}
+
+.forum-join-btn.joined {
+    background: var(--sage);
+    border-color: var(--sage);
+    color: #fff;
+}
+
+.forum-feed-col {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+}
+
+.forum-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.forum-sort-pills {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.forum-search-form {
+    display: flex;
+    gap: 8px;
+    flex: 1;
+    max-width: 320px;
+}
+
+.forum-search-form input {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 2px solid var(--line);
+    font: 700 13.5px Quicksand, sans-serif;
+}
+
+.forum-post-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.forum-post-card {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr);
+    gap: 14px;
+    align-items: start;
+}
+
+.forum-vote-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 4px;
+    border-radius: 12px;
+    background: #fff9ea;
+    border: 1.5px solid var(--line);
+}
+
+.forum-vote-btn {
+    width: 32px;
+    height: 32px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--dark-chocolate);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+}
+
+.forum-vote-btn.up.active {
+    background: #ffe9df;
+    color: var(--terracotta);
+}
+
+.forum-vote-btn.down.active {
+    background: #eae4f7;
+    color: #5b4b8a;
+}
+
+.forum-vote-score {
+    font: 900 14.5px Quicksand, sans-serif;
+    color: var(--dark-chocolate);
+}
+
+.forum-post-body {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.forum-post-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 13px;
+    color: var(--ink);
+    opacity: 0.85;
+}
+
+.forum-sub-badge {
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #f6ebd1;
+    color: var(--dark-chocolate);
+    text-decoration: none;
+    font: 800 12.5px Quicksand, sans-serif;
+}
+
+.forum-post-title-link {
+    text-decoration: none;
+    color: var(--dark-chocolate);
+}
+
+.forum-post-title-link h2 {
+    margin: 0;
+    font-size: 19px;
+    line-height: 1.3;
+}
+
+.forum-post-title-link:hover h2 {
+    color: var(--terracotta);
+}
+
+.forum-post-excerpt {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.5;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.forum-thread-content {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+}
+
+.forum-post-thumb img,
+.forum-thread-image img {
+    max-width: 100%;
+    max-height: 360px;
+    border-radius: 12px;
+    border: 2px solid var(--line);
+    object-fit: cover;
+    display: block;
+}
+
+.forum-post-footer {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.forum-comments-section {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.forum-reply-form {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.forum-comment-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.forum-comment-item {
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: #fffaf0;
+    border: 1.5px solid var(--line);
+}
+
+.forum-comment-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 6px;
+    font-size: 13px;
+}
+
+.forum-comment-item p {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+}
+
+/* Mobile adjustments for Playdate Matcher, Forum, and 7-item Bottom Nav */
+@media (max-width: 980px) {
+    .playdate-filter-grid {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .forum-layout {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 768px) {
+    .sidebar .nav-items {
+        overflow-x: auto;
+        justify-content: flex-start !important;
+        scrollbar-width: none;
+        gap: 4px;
+    }
+
+    .sidebar .nav-items::-webkit-scrollbar {
+        display: none;
+    }
+
+    .sidebar nav a.button {
+        flex: 0 0 auto !important;
+        min-width: 58px !important;
+    }
+
+    .playdate-header-controls {
+        align-items: flex-start;
+        width: 100%;
+    }
+
+    .playdate-filter-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .playdate-card-stack {
+        min-height: 470px;
+    }
+
+    .forum-search-form {
+        max-width: none;
+        width: 100%;
+    }
+}
+
 .single-delete-link {
     margin-left: auto;
 }
