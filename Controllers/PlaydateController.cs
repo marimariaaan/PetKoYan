@@ -93,7 +93,7 @@ public class PlaydateController : AppControllerBase
 
         if (result.Data.IsMutualMatch)
         {
-            SetToast("success", $"It's a Playdate Match with {result.Data.MatchedPetName} (@{result.Data.MatchedOwnerUsername})!");
+            SetToast("success", $"It's a Petdate Match with {result.Data.MatchedPetName} (@{result.Data.MatchedOwnerUsername})!");
         }
 
         return RedirectToAction(nameof(Index), new { petIndex });
@@ -120,7 +120,7 @@ public class PlaydateController : AppControllerBase
             return RedirectToAction(nameof(Index), new { petIndex, tab = "profile" });
         }
 
-        SetToast("success", "Playdate profile updated!");
+        SetToast("success", "Petdate card updated!");
         return RedirectToAction(nameof(Index), new { petIndex, tab = "discover" });
     }
 

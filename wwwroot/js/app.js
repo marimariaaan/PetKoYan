@@ -1225,7 +1225,7 @@
                 if (resp.ok) {
                     const data = await resp.json();
                     if (data && data.isMutualMatch && matchBanner && matchTitle && matchDetail) {
-                        matchTitle.textContent = `It’s a Playdate Match with ${data.matchedPetName}!`;
+                        matchTitle.textContent = `It’s a Petdate Match with ${data.matchedPetName}!`;
                         matchDetail.textContent = `Connected with @${data.matchedOwnerUsername} in ${data.matchedArea || "your area"} — plan a park meetup!`;
                         matchBanner.classList.remove("hidden");
                         if (matchesCountEl) {

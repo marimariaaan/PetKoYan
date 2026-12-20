@@ -36,7 +36,7 @@
                     <a asp-controller="Forum" asp-action="Index"
                        class="button @(activeNav == "forum" ? "active" : "")">
                         @await Html.PartialAsync("_Icon", ("forum", 20))
-                        <span>Tambayan</span>
+                        <span>Pawrent Board</span>
                     </a>
                 }
                 else
@@ -64,12 +64,12 @@
                     <a asp-controller="Playdate" asp-action="Index"
                        class="button @(activeNav == "playdate" ? "active" : "")">
                         @await Html.PartialAsync("_Icon", ("sparkle", 20))
-                        <span>Playdates</span>
+                        <span>Petdate Finder</span>
                     </a>
                     <a asp-controller="Forum" asp-action="Index"
                        class="button @(activeNav == "forum" ? "active" : "")">
                         @await Html.PartialAsync("_Icon", ("forum", 20))
-                        <span>Tambayan</span>
+                        <span>Pawrent Board</span>
                     </a>
                     <a asp-controller="Account" asp-action="Index"
                        class="button @(activeNav == "account" ? "active" : "")">

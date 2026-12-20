@@ -1,7 +1,7 @@
 @model PlaydateViewModel
 @{
     Layout = "_AppShellLayout";
-    ViewData["Title"] = "Playdate Matcher";
+    ViewData["Title"] = "Petdate Finder";
     var pet = Model.ActivePet;
     var petName = string.IsNullOrWhiteSpace(pet.Name) ? "My Pet" : pet.Name;
 }
@@ -10,7 +10,7 @@
     <div class="page-heading playdate-heading">
         <div>
             <span class="kicker">park meetups &amp; socialization</span>
-            <h1>Playdate Matcher</h1>
+            <h1>Petdate Finder</h1>
         </div>
 
         <div class="playdate-header-controls">
@@ -54,7 +54,7 @@
     @* Live Match Celebration Banner (shown via JS on mutual right swipe) *@
     <div class="playdate-match-banner hidden" id="playdate-match-banner" role="status">
         <div>
-            <strong id="playdate-match-title">It’s a Playdate Match!</strong>
+            <strong id="playdate-match-title">It’s a Petdate Match!</strong>
             <p id="playdate-match-detail"></p>
         </div>
         <a asp-controller="Playdate" asp-action="Index" asp-route-petIndex="@Model.ActivePetIndex" asp-route-tab="matches"
@@ -95,7 +95,7 @@
                                      data-swipe-card
                                      data-to-pet-id="@cPet.Id"
                                      data-pet-name="@cName">
-                                <span class="swipe-stamp stamp-like">PLAYDATE!</span>
+                                <span class="swipe-stamp stamp-like">PETDATE!</span>
                                 <span class="swipe-stamp stamp-pass">PASS</span>
 
                                 <div class="playdate-card-photo">
@@ -139,9 +139,9 @@
                             @await Html.PartialAsync("_Icon", ("close", 24))
                             <span>Pass</span>
                         </button>
-                        <button type="button" class="playdate-action-btn like-btn" id="playdate-like-btn" aria-label="Like for playdate">
+                        <button type="button" class="playdate-action-btn like-btn" id="playdate-like-btn" aria-label="Like for petdate">
                             @await Html.PartialAsync("_Icon", ("heart", 24))
-                            <span>Playdate!</span>
+                            <span>Petdate!</span>
                         </button>
                     </div>
 
@@ -270,7 +270,7 @@
     else
     {
         <section class="paper-card playdate-profile-card">
-            <h2>@petName’s Playdate Card</h2>
+            <h2>@petName’s Petdate Card</h2>
             <p class="mvc-empty-note">Tell nearby furparents about @petName’s energy level, size, and favorite park area.</p>
 
             <form asp-controller="Playdate" asp-action="SaveProfile" method="post" class="single-record-edit-form">
@@ -309,14 +309,14 @@
 
                     <label class="playdate-toggle-row single-edit-full">
                         <input type="checkbox" name="isOpenForPlaydates" value="true" checked="@pet.IsOpenForPlaydates" />
-                        <span>Show @petName in other furparents’ Playdate Matcher deck</span>
+                        <span>Show @petName in other furparents’ Petdate Finder deck</span>
                     </label>
                 </div>
 
                 <div class="single-edit-actions">
                     <button type="submit" class="button single-save-btn">
                         @await Html.PartialAsync("_Icon", ("check", 16))
-                        <span>Save Playdate Card</span>
+                        <span>Save Petdate Card</span>
                     </button>
                 </div>
             </form>

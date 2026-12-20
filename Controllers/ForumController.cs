@@ -69,7 +69,7 @@ public class ForumController : AppControllerBase
         var thread = await _forumService.GetPostDetailAsync(CurrentUserId, id);
         if (thread is null)
         {
-            SetToast("error", "That Tambayan thread could not be found.");
+            SetToast("error", "That Pawrent Board thread could not be found.");
             return RedirectToAction(nameof(Index));
         }
 
@@ -132,7 +132,7 @@ public class ForumController : AppControllerBase
             return RedirectToAction(nameof(Index));
         }
 
-        SetToast("success", "Thread posted to Tambayan!");
+        SetToast("success", "Thread posted to Pawrent Board!");
         return RedirectToAction(nameof(Thread), new { id = result.Data.Id });
     }
 

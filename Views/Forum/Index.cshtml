@@ -1,15 +1,15 @@
 @model ForumIndexViewModel
 @{
     Layout = "_AppShellLayout";
-    ViewData["Title"] = "Furparent Forum (Tambayan)";
+    ViewData["Title"] = "Pawrent Board";
     var activeSub = Model.ActiveSubForum;
 }
 
 <section class="forum-page">
     <div class="page-heading forum-heading">
         <div>
-            <span class="kicker">reddit-style furparent tambayan</span>
-            <h1>@(activeSub is not null ? $"{activeSub.SubForum.IconEmoji} p/{activeSub.SubForum.Slug}" : "The Furparent Forum")</h1>
+            <span class="kicker">reddit-style pawrent tambayan</span>
+            <h1>@(activeSub is not null ? $"{activeSub.SubForum.IconEmoji} p/{activeSub.SubForum.Slug}" : "Pawrent Board")</h1>
             @if (activeSub is not null)
             {
                 <p class="forum-sub-desc">@activeSub.SubForum.Description</p>
@@ -24,7 +24,7 @@
 
     @* Collapsible New Thread Composer *@
     <section class="paper-card forum-composer hidden" id="forum-composer-panel">
-        <h3>Start a New Tambayan Thread</h3>
+        <h3>Start a New Pawrent Board Thread</h3>
         <form asp-controller="Forum" asp-action="CreatePost" method="post" enctype="multipart/form-data" class="single-record-edit-form">
             @Html.AntiForgeryToken()
             <div class="single-edit-grid">
@@ -58,7 +58,7 @@
             </div>
 
             <div class="single-edit-actions">
-                <button type="submit" class="button single-save-btn">Post to Tambayan</button>
+                <button type="submit" class="button single-save-btn">Post to Pawrent Board</button>
                 <button type="button" class="text-button" data-toggle-composer>Cancel</button>
             </div>
         </form>
