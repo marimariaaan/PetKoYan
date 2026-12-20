@@ -1,0 +1,42 @@
+trigger:
+  branches:
+    include:
+      - main
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+variables:
+  buildConfiguration: 'Release'
+  projectPath: 'PetKoYan.csproj'
+
+steps:
+  - task: UseDotNet@2
+    inputs:
+      packageType: 'sdk'
+      version: '9.0.x'
+
+  - task: DotNetCoreCLI@2
+    inputs:
+      command: 'restore'
+      projects: '$(projectPath)'
+
+  - task: DotNetCoreCLI@2
+    inputs:
+      command: 'build'
+      projects: '$(projectPath)'
+      arguments: '--configuration $(buildConfiguration) --no-restore'
+
+  - task: DotNetCoreCLI@2
+    inputs:
+      command: 'publish'
+      projects: '$(projectPath)'
+      arguments: '--configuration $(buildConfiguration) --output $(Build.ArtifactStagingDirectory)/publish'
+      zipAfterPublish: true
+
+  - task: AzureWebApp@1
+    inputs:
+      azureSubscription: 'azure-petkoyan' # Make sure this matches your Azure RM service connection name
+      appType: 'webAppLinux'
+      appName: 'petkoyan' # Make sure this matches your Web App name in Azure Portal
+      package: '$(Build.ArtifactStagingDirectory)/publish/*.zip'
